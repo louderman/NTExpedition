@@ -21,6 +21,11 @@ public class InventorySandbox : MonoBehaviour
     // neither draws nor handles pointer input while another storage window is open.
     bool storageWindow;
     static int openStorageWindows;
+    // Backpack slot (kanban t_072618ed): the equipped bag's window is this same panel, driven by BackpackEquipment
+    // with `bag` pointed at that bag instance's own grid. Every other non-crate panel was the old fixed 6x4
+    // player stowage ("Storage"), which is retired at Start so the player has no capacity without a bag.
+    [System.NonSerialized] public bool bagWindow;
+    [System.NonSerialized] public string title;
     void Awake() { storageWindow = GetComponent<StorageCrate>() != null; }
     void OnEnable() { if (storageWindow) openStorageWindows++; }
     void OnDisable() { if (storageWindow) openStorageWindows--; }
@@ -55,15 +60,22 @@ public class InventorySandbox : MonoBehaviour
             Application.Quit(ok ? 0 : 1);
             return;
         }
+        if (!storageWindow && !bagWindow) { RetireFixedStowage(); return; }
         AddStartingItems();
         tileTexture = LoadTexture("tile_empty_opaque"); pieceTexture = LoadTexture("piece_center");
         sidebarTop = LoadTexture("sidebar_top"); sidebarMid = LoadTexture("sidebar_mid");
         sidebarBottom = LoadTexture("sidebar_bottom"); exitIcon = LoadTexture("exit");
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--inventory-screenshot") >= 0) StartCoroutine(Capture());
     }
+    // A stowage panel's starting items are a once-per-session grant. PlayerLoadoutCarry carries everything the
+    // panel held through each hop and restores it on arrival, so re-adding the authored list on every reload of
+    // the same scene minted one extra starter satchel per hub round trip (kanban t_000de8ee). Crate windows ride
+    // the persistent ship and only Start once anyway, so they keep their original behaviour.
+    static readonly System.Collections.Generic.HashSet<string> seededPanels = new System.Collections.Generic.HashSet<string>();
     void AddStartingItems()
     {
         if (bag == null || startingItems == null) return;
+        if (!storageWindow && !seededPanels.Add(gameObject.scene.name + "/" + name)) return;
         foreach (var definition in startingItems)
         {
             if (definition == null) continue;
@@ -77,6 +89,42 @@ public class InventorySandbox : MonoBehaviour
                 Destroy(obj);
             }
         }
+    }
+    // The authored hub panel was a fixed player inventory that existed without any bag, and it held the starter
+    // Basic satchel - which would trap the first bag inside storage that now requires a bag. Its authored starting
+    // items are handed out once per session as world pickups at the player's feet instead (with the second bag
+    // type beside them), and the panel is switched off. The scene itself is not edited.
+    const string StarterBackpack = "WorldItems/BackpackDefinition";
+    void RetireFixedStowage()
+    {
+        if (seededPanels.Add(gameObject.scene.name + "/" + name))
+        {
+            var hands = Object.FindFirstObjectByType<HandSystem>();
+            Vector3 origin = hands != null ? hands.transform.position : transform.position;
+            var grants = new System.Collections.Generic.List<ItemDefinition>();
+            if (startingItems != null) foreach (var d in startingItems) if (d != null) grants.Add(d);
+            var backpack = Resources.Load<ItemDefinition>(StarterBackpack);
+            if (backpack != null && !grants.Contains(backpack)) grants.Add(backpack);
+            for (int i = 0; i < grants.Count; i++)
+            {
+                var item = SpawnPickup(grants[i], origin + new Vector3(0.75f + 0.75f * i, -0.6f, 0f));
+                Debug.Log("[Backpack] starter " + grants[i].ItemName + (item != null ? " placed at the player's feet " + item.transform.position.ToString("0.##") : " could not be spawned"));
+            }
+        }
+        Debug.Log("[Backpack] fixed stowage panel '" + name + "' retired: storage now comes from the equipped bag");
+        gameObject.SetActive(false);
+    }
+    static ItemComponent SpawnPickup(ItemDefinition definition, Vector3 position)
+    {
+        foreach (var prefab in Resources.LoadAll<GameObject>("WorldItems"))
+        {
+            var template = prefab.GetComponent<ItemComponent>();
+            if (template == null || template.Definition != definition) continue;
+            var go = Instantiate(prefab, position, Quaternion.identity);
+            go.name = prefab.name;
+            return go.GetComponent<ItemComponent>();
+        }
+        return null;
     }
     bool IsEmpty()
     {
@@ -116,6 +164,8 @@ public class InventorySandbox : MonoBehaviour
         {
             if (panel == null || !panel.isActiveAndEnabled || panel.bag == null)
                 continue;
+            if (!panel.storageWindow && openStorageWindows > 0)
+                continue;   // hidden behind an open crate window
 
             if (panel.GetPanelRect().Contains(guiPosition))
                 return true;
@@ -127,6 +177,10 @@ public class InventorySandbox : MonoBehaviour
     void OnGUI()
     {
         if (bag == null) return;
+        // The ship's crate window rides the persistent ship (HomeShipStaging) into every map, but Start() cached
+        // the hand system of the scene it was authored in. After a hop that reference is a destroyed object, so
+        // both the click-to-store and the drag-out retrieve below silently did nothing aboard (kanban t_000de8ee).
+        if (handSystem == null) handSystem = Object.FindFirstObjectByType<HandSystem>();
         // While an open crate storage window exists it owns the pointer and the screen space.
         if (!storageWindow && openStorageWindows > 0) return;
 
@@ -174,7 +228,7 @@ public class InventorySandbox : MonoBehaviour
         if (e.type != EventType.Repaint) return;
         Fill(panel, Border); Fill(new Rect(panel.x + 3, panel.y + 3, panel.width - 6, panel.height - 6), Frame);
         var title = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, normal = { textColor = new Color(.8f, .8f, .82f) } };
-        GUI.Label(new Rect(panel.x + 12, panel.y + 2, panel.width - 24, 22), "Storage", title);
+        GUI.Label(new Rect(panel.x + 12, panel.y + 2, panel.width - 24, 22), string.IsNullOrEmpty(this.title) ? "Storage" : this.title, title);
         for (int y = 0; y < dimensions.y; y++)
         {
             var sidebar = y == 0 ? sidebarTop : (y == dimensions.y - 1 ? sidebarBottom : sidebarMid);
@@ -237,6 +291,7 @@ public class InventorySandbox : MonoBehaviour
         }
     }
 
+    public Rect PanelRect => bag != null ? GetPanelRect() : new Rect();
     Rect GetPanelRect()
     {
         Vector2Int dimensions = bag.ContainerDimensions;

@@ -4,3 +4,59 @@ Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
 Copyright as stated in upstream metadata: https://github.com/discordia-space/CEV-Eris/raw/f7aa28fd4b4d0386c3393d829681ebca526f1d2d/icons/obj/drinks.dmi; icon modified from waterbottle.rsi by Prole0 (GitHub).
 License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
 The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+
+Canned meat sprite (canned-meat.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Food/Tins/meat.rsi/icon.png
+Source revision: a2d4b0d70319a326a1a65813aa8ba08c22448345
+Copyright as stated in upstream metadata: Taken from cev-eris at https://github.com/discordia-space/CEV-Eris/raw/9c980cb9bc84d07b1c210c5447798af525185f80/icons/obj/food.dmi
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: CannedMeatDefinition ("Canned meat"), added by kanban t_6743f076 as the food loot item.
+
+Scrap metal sprite (scrap-metal.png)
+Source: Frontier Station, Resources/Textures/Objects/Materials/Scrap/generic.rsi/metal-1.png
+Source revision: a2d4b0d70319a326a1a65813aa8ba08c22448345
+Copyright as stated in upstream metadata: Made by Flareguy & EmoGarbage404 using assets taken from https://github.com/tgstation/tgstation at commit 6665eec76c98a4f3f89bebcd10b34b47dcc0b8ae
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: ScrapMetalDefinition ("Scrap metal"), added by kanban t_6743f076 as the junk loot item.
+
+Tin of beans sprite (canned-beans.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Food/Tins/beans.rsi/icon.png (prototype FoodTinBeans)
+Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
+Copyright as stated in upstream metadata: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/c6e3401f2e7e1e55c57060cdf956a98ef1fefc24
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: CannedBeansDefinition ("Tin of beans"), added by kanban t_000de8ee as food loot.
+
+Chips sprite (chips.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Food/snacks.rsi/chips.png (prototype FoodSnackChips)
+Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
+Copyright as stated in upstream metadata: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/c6e3401f2e7e1e55c57060cdf956a98ef1fefc24, chinese from paradise, ticket by peptide, cnds-trash based on boritos-trash and syndicakes modified by potato1234x, ramen from https://github.com/discordia-space/CEV-Eris/raw/f7aa28fd4b4d0386c3393d829681ebca526f1d2d/icons/obj/drinks.dmi. Some inhands by Orsoniks.
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: ChipsDefinition ("Chips"), added by kanban t_000de8ee as food loot.
+
+Chocolate bar sprite (chocolate-bar.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Food/snacks.rsi/chocolatebar.png (prototype FoodSnackChocolate)
+Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
+Copyright as stated in upstream metadata: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/c6e3401f2e7e1e55c57060cdf956a98ef1fefc24, chinese from paradise, ticket by peptide, cnds-trash based on boritos-trash and syndicakes modified by potato1234x, ramen from https://github.com/discordia-space/CEV-Eris/raw/f7aa28fd4b4d0386c3393d829681ebca526f1d2d/icons/obj/drinks.dmi. Some inhands by Orsoniks.
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: ChocolateBarDefinition ("Chocolate bar"), added by kanban t_000de8ee as food loot.
+
+Space Cola can sprite (cola-can.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Drinks/cola.rsi/icon.png (prototype DrinkColaCan)
+Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
+Copyright as stated in upstream metadata: https://github.com/discordia-space/CEV-Eris/raw/9c980cb9bc84d07b1c210c5447798af525185f80/icons/obj/food.dmi, inhands by Tiniest Shark (Github)
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: ColaCanDefinition ("Space Cola can"), added by kanban t_000de8ee as drink loot.
+
+Milk carton sprite (milk-carton.png)
+Source: Frontier Station, Resources/Textures/Objects/Consumable/Drinks/milk.rsi/icon.png (prototype DrinkMilkCarton)
+Source revision: fc74013522ef2ee1c5049c986748c9f0866fb4c3
+Copyright as stated in upstream metadata: https://github.com/discordia-space/CEV-Eris/raw/f7aa28fd4b4d0386c3393d829681ebca526f1d2d/icons/obj/drinks.dmi. Inhands by Tiniest Shark (Github)
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
+Item: MilkCartonDefinition ("Milk carton"), added by kanban t_000de8ee as drink loot.

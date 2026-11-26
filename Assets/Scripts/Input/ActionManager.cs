@@ -56,11 +56,13 @@ public class ActionManager : MonoBehaviour
     }
 
     // Ctrl + left click, SS14 style: grab the item under the cursor and pull it around the room without
-    // using a hand. A second Ctrl+click on the same drag lets it go again.
+    // using a hand. A loose item is let go by the next (Ctrl+)click or by releasing Ctrl; the storage crate
+    // is a toggle - it stays held after Ctrl/the button are released, and a second Ctrl + left-click on the
+    // crate itself lets it go. The action fires once per press, so a held button never re-toggles.
     public void OnDragGrab(InputAction.CallbackContext context)
     {
         if (!context.performed || Time.timeScale == 0f || dragSystem == null) return;
-        if (dragSystem.IsDragging) { dragSystem.Drop(); return; }
+        if (dragSystem.IsDragging) { dragSystem.HandleGrabPressWhileDragging(crosshairPosition); return; }
         dragSystem.TryGrab(crosshairPosition);
     }
 

@@ -14,12 +14,18 @@ public class WaterBottleSpawner : MonoBehaviour
         Spawn(SceneManager.GetActiveScene());
     }
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { Spawn(scene); }
+    // The hub's sample bottle is a one-off starter item. The ship is persistent (HomeShipStaging) and the player
+    // stands on its deck in the hub, so re-spawning it on every return home minted a fresh bottle aboard each
+    // round trip and the cargo grew by one free water per extraction (kanban t_000de8ee).
+    static bool spawnedThisSession;
     static void Spawn(Scene scene)
     {
         if (scene.name != "HomeShip") return;
+        if (spawnedThisSession) return;
         var player = UnityEngine.Object.FindFirstObjectByType<HandSystem>();
         var prefab = Resources.Load<GameObject>("WorldItems/WaterBottle");
         if (player == null || prefab == null) { Debug.LogError("Water bottle: player or prefab missing"); return; }
+        spawnedThisSession = true;
         var bottle = Instantiate(prefab, player.transform.position + new Vector3(0.8f, 0f, 0f), Quaternion.identity);
         var component = bottle.GetComponent<ItemComponent>();
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "--pickup-self-test") >= 0)
@@ -32,6 +38,8 @@ public class WaterBottleSpawner : MonoBehaviour
             player.gameObject.AddComponent<ItemDragTest>().Configure(player, component);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "--crate-loop-playtest") >= 0)
             player.gameObject.AddComponent<CrateLoopPlaytest>().Configure(player, component);
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--crate-drag-playtest") >= 0)
+            player.gameObject.AddComponent<CrateDragPlaytest>().Configure(player, component);
     }
 }
 

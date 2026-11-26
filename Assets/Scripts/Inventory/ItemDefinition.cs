@@ -17,6 +17,14 @@ public class ItemDefinition : ScriptableObject
     [SerializeField, Min(0.05f)] float meleeSwingDuration = 0.24f;
     [SerializeField, Min(0f)] float meleeKnockback = 0.8f;
     [SerializeField] float meleeSpriteAngle = 90f;
+    // Back-slot bag (kanban t_072618ed): a bag item can be equipped in the HUD backpack slot and owns its own
+    // storage grid of bagCapacity cells. The grid lives on each bag INSTANCE (an InventoryContainer on the bag's
+    // GameObject), so two bags of the same definition never share contents.
+    [Header("Bag (optional)")]
+    [SerializeField] bool isBag;
+    [SerializeField] Vector2Int bagCapacity = new Vector2Int(4, 3);
+    public bool IsBag => isBag && bagCapacity.x > 0 && bagCapacity.y > 0;
+    public Vector2Int BagCapacity => bagCapacity;
     public string ItemName => itemName;
     public Sprite ItemIcon => itemIcon;
     public Vector2Int ItemDimensions => itemDimensions;

@@ -9,6 +9,8 @@ public class HandSystem : MonoBehaviour
     public event System.Action<HandSlot> HandChanged;
     public event System.Action<HandSlot, ItemComponent> HeldItemChanged;
     public event System.Action<ItemComponent, bool> WieldChanged;
+    /// <summary>Raised when a hand becomes occupied by - or is freed from - an in-progress fixture drag.</summary>
+    public event System.Action<HandSlot, bool> DragHandReservedChanged;
     [SerializeField] float pickupRange = 1.5f;
     [SerializeField] float throwSpeed = 8f;
     [SerializeField] float throwDistance = 4f;
@@ -16,6 +18,15 @@ public class HandSystem : MonoBehaviour
     ItemComponent wieldedItem;
     HandSlot reservedHand;
     bool hasWieldReservation;
+    // Transient DRAG reservation (separate from the wield reservation above). While the player Ctrl+drags a
+    // world fixture - the authored storage crate - the hand that STARTED the drag is occupied for the whole
+    // drag: it cannot take an item, it cannot be wielded into, wielding into it is refused, and the crate's
+    // steering key is gated on it staying the selected hand. Nothing is added to the hand and no item is
+    // touched: it is a hand-level booking that the drag system raises and lowers.
+    HandSlot dragReservedHand;
+    bool hasDragReservation;
+    Sprite dragReservedIcon;
+    string dragReservedName;
     PlayerMovement movement;
     // Resolved lazily: the drag system may be added after this component's Awake (see ActionManager.Awake).
     ItemDragSystem dragSystem;
@@ -32,12 +43,92 @@ public class HandSystem : MonoBehaviour
     public bool IsTwoHandWielded(ItemComponent item) => hasWieldReservation && item != null && wieldedItem == item;
     public HandSlot OtherHand(HandSlot hand) => hand == HandSlot.Left ? HandSlot.Right : HandSlot.Left;
 
+    // ------------------------------------------------- drag reservation (world-fixture drags only)
+    public bool HasDragReservation => hasDragReservation;
+    public HandSlot DragReservedHand => dragReservedHand;
+    public bool IsDragHandReserved(HandSlot hand) => hasDragReservation && dragReservedHand == hand;
+
+    /// <summary>
+    /// Indicator sprite the HUD shows on the booked hand: the fixture's own authored art. Null when nothing
+    /// is booked, or when the booked fixture supplied no art.
+    /// </summary>
+    public Sprite DragReservedIcon => hasDragReservation ? dragReservedIcon : null;
+
+    /// <summary>Indicator sprite for a specific hand - null unless that hand is the booked one.</summary>
+    public Sprite DragIconFor(HandSlot hand) => IsDragHandReserved(hand) ? dragReservedIcon : null;
+
+    /// <summary>
+    /// Authored display name of whatever booked the hand, for the "Dragging &lt;display name&gt;" status label
+    /// (the fixture's own DragDisplayName). Null when nothing is booked.
+    /// </summary>
+    public string DragReservedName => hasDragReservation ? dragReservedName : null;
+
+    /// <summary>
+    /// Reads the player's drag system on demand. The HUD uses it to show a LOOSE-ITEM drag without the drag
+    /// having to book a hand: an item drag must not change hand eligibility, so its presentation is read from
+    /// the drag itself instead of from a reservation.
+    /// </summary>
+    public ItemDragSystem DragSystem
+    {
+        get
+        {
+            if (dragSystem == null) dragSystem = GetComponent<ItemDragSystem>();
+            return dragSystem;
+        }
+    }
+
+    /// <summary>
+    /// Books <paramref name="hand"/> as occupied by an in-progress fixture drag. Idempotent for the same
+    /// hand; returns false only when a different hand already holds the booking. It deliberately does not
+    /// care whether the hand is empty - an already-held item keeps its own reservations untouched.
+    /// </summary>
+    public bool ReserveDragHand(HandSlot hand) => ReserveDragHand(hand, null, null);
+
+    /// <summary>
+    /// The same booking, carrying the indicator sprite the HUD should show on that hand (the fixture's own
+    /// authored art). The icon is stored BEFORE the event is raised, so a listener that reads
+    /// <see cref="DragReservedIcon"/> inside the callback already sees the new value.
+    /// </summary>
+    public bool ReserveDragHand(HandSlot hand, Sprite icon) => ReserveDragHand(hand, icon, null);
+
+    /// <summary>
+    /// The same booking plus the fixture's authored display name, so the HUD can label it
+    /// "Dragging &lt;name&gt;" exactly like a loose-item drag. The name is stored before the event, like the
+    /// icon, so a listener already sees it inside the callback.
+    /// </summary>
+    public bool ReserveDragHand(HandSlot hand, Sprite icon, string displayName)
+    {
+        if (hasDragReservation) return dragReservedHand == hand;
+        hasDragReservation = true;
+        dragReservedHand = hand;
+        dragReservedIcon = icon;
+        dragReservedName = displayName;
+        DragHandReservedChanged?.Invoke(hand, true);
+        Debug.Log($"Hand reserved for dragging: {hand}" +
+                  (icon != null ? $" (indicator: {icon.name})" : " (no indicator art)") +
+                  (string.IsNullOrEmpty(displayName) ? "" : $" label \"Dragging {displayName}\""));
+        return true;
+    }
+
+    /// <summary>Frees the drag booking. Safe (and cheap) to call when nothing is booked.</summary>
+    public bool ClearDragReservation()
+    {
+        if (!hasDragReservation) return false;
+        var hand = dragReservedHand;
+        hasDragReservation = false;
+        dragReservedIcon = null;
+        dragReservedName = null;
+        DragHandReservedChanged?.Invoke(hand, false);
+        Debug.Log($"Drag reservation cleared: {hand}");
+        return true;
+    }
+
     public bool TryWieldActiveItem(ItemComponent item)
     {
         if (item == null || item != HeldItem(CurrentHandSlot)) return false;
         if (IsTwoHandWielded(item)) return true;
         var offhand = OtherHand(CurrentHandSlot);
-        if (hasWieldReservation || HeldItem(offhand) != null) return false;
+        if (hasWieldReservation || HeldItem(offhand) != null || IsDragHandReserved(offhand)) return false;
         wieldedItem = item;
         reservedHand = offhand;
         hasWieldReservation = true;
@@ -67,7 +158,7 @@ public class HandSystem : MonoBehaviour
     }
     public bool TryPickup(ItemComponent item)
     {
-        if (Time.timeScale == 0 || (movement != null && movement.combatMode) || item == null || item.Definition == null || !item.gameObject.activeInHierarchy || item.Container != null || HeldItem(CurrentHandSlot) != null || IsHandReserved(CurrentHandSlot) || !IsInRange(item)) return false;
+        if (Time.timeScale == 0 || (movement != null && movement.combatMode) || item == null || item.Definition == null || !item.gameObject.activeInHierarchy || item.Container != null || HeldItem(CurrentHandSlot) != null || IsHandReserved(CurrentHandSlot) || IsDragHandReserved(CurrentHandSlot) || !IsInRange(item)) return false;
         var flight = item.GetComponent<ItemThrow>();
         if (flight != null && flight.IsMoving) return false;
         if (CurrentHandSlot == HandSlot.Left) leftItem = item; else rightItem = item;
@@ -106,7 +197,8 @@ public class HandSystem : MonoBehaviour
     {
         if (destination == CurrentHandSlot) return true;
         var source = CurrentHandSlot;
-        if (IsHandReserved(source) || IsHandReserved(destination)) return false;
+        if (IsHandReserved(source) || IsHandReserved(destination) ||
+            IsDragHandReserved(source) || IsDragHandReserved(destination)) return false;
         var sourceItem = HeldItem(source);
         if (IsTwoHandWielded(sourceItem)) TryUnwield(sourceItem);
         var destinationItem = HeldItem(destination);
@@ -122,6 +214,9 @@ public class HandSystem : MonoBehaviour
         var source = CurrentHandSlot;
         SetHeldItem(source, null);
         item.transform.SetParent(container.transform, true);
+        // A stored item stays inactive under its container whatever the container's own state (a bag on the
+        // floor is active, a crate is active): it is part of that container now, not a world pickup.
+        item.gameObject.SetActive(false);
         return true;
     }
 
@@ -129,7 +224,7 @@ public class HandSystem : MonoBehaviour
     {
         HandSlot hand = CurrentHandSlot;
 
-        if (container == null || item == null || HeldItem(hand) != null)
+        if (container == null || item == null || HeldItem(hand) != null || IsDragHandReserved(hand))
             return false;
 
         if (!container.Remove(item))
@@ -150,6 +245,32 @@ public class HandSystem : MonoBehaviour
     {
         if (hand == HandSlot.Left) leftItem = item; else rightItem = item;
         HeldItemChanged?.Invoke(hand, item);
+    }
+
+    // ------------------------------------------------- backpack slot hand-offs (kanban t_072618ed)
+    /// <summary>
+    /// Removes the active hand's item so the back slot can equip it (the item is not dropped or destroyed; the
+    /// caller owns it next). Refused while paused or while that hand carries a drag booking.
+    /// </summary>
+    public ItemComponent TakeActiveItemForEquip()
+    {
+        var item = HeldItem(CurrentHandSlot);
+        if (Time.timeScale == 0 || item == null || IsDragHandReserved(CurrentHandSlot)) return null;
+        TryUnwield(item);
+        SetHeldItem(CurrentHandSlot, null);
+        return item;
+    }
+
+    /// <summary>Puts an item that is in no hand and no container straight into the free active hand.</summary>
+    public bool TryGiveToActiveHand(ItemComponent item)
+    {
+        var hand = CurrentHandSlot;
+        if (Time.timeScale == 0 || item == null || item.Container != null || HeldItem(hand) != null ||
+            IsHandReserved(hand) || IsDragHandReserved(hand)) return false;
+        item.transform.SetParent(transform, true);
+        item.gameObject.SetActive(false);
+        SetHeldItem(hand, item);
+        return true;
     }
     void SetHeldItems(HandSlot firstHand, ItemComponent firstItem, HandSlot secondHand, ItemComponent secondItem)
     {
@@ -191,7 +312,9 @@ public class HandSystem : MonoBehaviour
         SetHover(target);
         // Ctrl+left-click belongs to the drag system (SS14-style pulling), so a modifier click must not also
         // stow the item in a hand; an item already being dragged is off-limits to the hands until it is let go.
-        bool dragging = dragSystem != null && dragSystem.IsDragging;
+        // A toggled CRATE hold does not freeze the hands: the hand it booked is refused by TryPickup's own
+        // IsDragHandReserved gate, while the free hand can still pick things up with a plain click.
+        bool dragging = dragSystem != null && dragSystem.IsDragging && dragSystem.DraggedItem != null;
         bool modifierHeld = Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed);
         if (mouse.leftButton.wasPressedThisFrame && target != null && !dragging && !modifierHeld) TryPickup(target);
     }
@@ -233,6 +356,6 @@ public class HandSystem : MonoBehaviour
         if (outlineRoot != null) Destroy(outlineRoot);
         outlineRoot = null; outlineSprites = null; hovered = null; HoverInRange = false;
     }
-    void OnDisable() { ClearHover(); ClearWieldReservation(); }
+    void OnDisable() { ClearHover(); ClearWieldReservation(); ClearDragReservation(); }
     void OnDestroy() { if (outlineMaterial != null) Destroy(outlineMaterial); }
 }

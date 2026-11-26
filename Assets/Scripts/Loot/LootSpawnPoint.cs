@@ -1,0 +1,43 @@
+using System;
+using UnityEngine;
+
+// Kanban t_6743f076 (NTExpedition: authored exploration loot points).
+//
+// The authored spawn point: a movable marker that says "roll loot here, from this pool". It holds no runtime
+// state and spawns nothing by itself - LootSpawner does the rolling, exactly once per scene load - so toggling
+// this component on and off in play mode can never duplicate items. It can be dropped straight into a scene
+// (the point's own transform is the authored location), or built at load time from a LootLayout asset.
+[DisallowMultipleComponent]
+public class LootSpawnPoint : MonoBehaviour
+{
+    [Tooltip("Free-text note used in the spawner log, e.g. which room this point sits in.")]
+    [SerializeField] private string label = "";
+
+    [Tooltip("The weighted table rolled here. Set per point so two points can offer different loot; a point with " +
+             "no pool is reported as an authoring error.")]
+    [SerializeField] private LootPool pool;
+
+    [Tooltip("Random rolls attempted here (inclusive range). 0 with no guaranteed families is a legal no-op point.")]
+    [SerializeField] private int minRolls = 1;
+    [SerializeField] private int maxRolls = 2;
+
+    [Tooltip("Coverage guarantees: one item of each listed family always spawns here ON TOP of the random rolls. " +
+             "Only the demonstration point uses this, so all four families are provably obtainable while the rest " +
+             "of the map stays a genuine random roll.")]
+    [SerializeField] private LootCategory[] guaranteedCategories = new LootCategory[0];
+
+    public string Label => string.IsNullOrEmpty(label) ? name : label;
+    public LootPool Pool => pool;
+    public int MinRolls => minRolls;
+    public int MaxRolls => maxRolls;
+    public LootCategory[] GuaranteedCategories => guaranteedCategories ?? Array.Empty<LootCategory>();
+
+    public void Configure(string label, LootPool pool, int minRolls, int maxRolls, LootCategory[] guaranteed)
+    {
+        this.label = label;
+        this.pool = pool;
+        this.minRolls = Mathf.Max(0, minRolls);
+        this.maxRolls = Mathf.Max(this.minRolls, maxRolls);
+        this.guaranteedCategories = guaranteed ?? Array.Empty<LootCategory>();
+    }
+}

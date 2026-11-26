@@ -17,3 +17,5 @@ MonoBehaviour:
   itemDimensions: {x: 2, y: 2}
   occupiedCells: []
   itemWeight: 1
+  isBag: 1
+  bagCapacity: {x: 4, y: 3}

@@ -68,8 +68,10 @@ public class ExpeditionFlow : MonoBehaviour
                 if (buffs.IsInvincible) buffLine = $"Shield: {buffs.RemainingSeconds:0.0}s";
                 else if (buffs.IsOvercharged) buffLine = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
             }
-            statusText.text = SceneManager.GetActiveScene().name + "  |  " + buffLine +
-                "\nWASD move  ·  1 combat  ·  Left click punch  ·  Right click shove  ·  Z powerup attack  ·  E supply station  ·  Esc pause";
+            // Dan's call (2026-11-24): the keyboard/mouse control prompt ("WASD move  ·  ...  ·  Esc pause") is
+            // gone from the in-game HUD. The status line keeps only what it is for: which world is running and
+            // the player's suit state. The bindings themselves are untouched - this was only ever the prompt.
+            statusText.text = SceneManager.GetActiveScene().name + "  |  " + buffLine;
         }
     }
 

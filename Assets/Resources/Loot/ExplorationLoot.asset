@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e29a793c8cc43819cdc3428e4831ee3, type: 3}
+  m_Name: ExplorationLoot
+  m_EditorClassIdentifier: Assembly-CSharp::LootPool
+  entries:
+  - category: 0
+    item: {fileID: 11400000, guid: dcdd7db8b8fc441ca9e052570b2014f0, type: 2}
+    weight: 0.75
+    minAmount: 1
+    maxAmount: 2
+  - category: 0
+    item: {fileID: 11400000, guid: d81e1918f4694a4588b01ae5f4113501, type: 2}
+    weight: 0.75
+    minAmount: 1
+    maxAmount: 2
+  - category: 0
+    item: {fileID: 11400000, guid: b04cddf007d94298b48cd5f1b26e8dc0, type: 2}
+    weight: 0.75
+    minAmount: 1
+    maxAmount: 2
+  - category: 0
+    item: {fileID: 11400000, guid: 90112f9e44b545ec8195d8bf6ed50cb7, type: 2}
+    weight: 0.75
+    minAmount: 1
+    maxAmount: 2
+  - category: 1
+    item: {fileID: 11400000, guid: befb376be9a91ecb7ae228282c8a22be, type: 2}
+    weight: 1
+    minAmount: 1
+    maxAmount: 2
+  - category: 1
+    item: {fileID: 11400000, guid: a2184739fcbe448893f1700e80d663fa, type: 2}
+    weight: 1
+    minAmount: 1
+    maxAmount: 2
+  - category: 1
+    item: {fileID: 11400000, guid: 2bb2612a6f3d4841b70ba502f34c8194, type: 2}
+    weight: 1
+    minAmount: 1
+    maxAmount: 1
+  - category: 2
+    item: {fileID: 11400000, guid: 32a1ba859c3245c2a36f9d4ae4ffb7a6, type: 2}
+    weight: 2
+    minAmount: 1
+    maxAmount: 2
+  - category: 3
+    item: {fileID: 11400000, guid: a8af1f21db8ebabc0b0d3a15c9855a16, type: 2}
+    weight: 1
+    minAmount: 1
+    maxAmount: 1
+  - category: 3
+    item: {fileID: 11400000, guid: 2a5755298c69a3e31a4ca8f5d65a542f, type: 2}
+    weight: 0.5
+    minAmount: 1
+    maxAmount: 1

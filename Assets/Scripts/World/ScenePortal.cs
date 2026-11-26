@@ -22,10 +22,28 @@ public class ScenePortal : MonoBehaviour
     void Awake()
     {
         portalCollider = GetComponent<Collider2D>();
+        // The ship console rides the persistent ship (HomeShipStaging), so it survives the load it triggers: the
+        // one-shot `travelling` guard would otherwise stay set for the rest of the session and the console would
+        // be dead in every map the player arrives in. Clear it once the destination scene is up.
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        travelling = false;
     }
 
     void Update()
     {
+        // The ship console rides the persistent ship (HomeShipStaging): after a scene hop its authored `player`
+        // reference is the player of the unloaded scene, so re-resolve it before the null guard below.
+        if (player == null) player = FindFirstObjectByType<PlayerMovement>();
+
         if (enterToTravel || travelling || player == null || player.combatMode) return;
         if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
         if (Camera.main == null) return;
@@ -39,7 +57,9 @@ public class ScenePortal : MonoBehaviour
     void OnTriggerEnter2D(Collider2D other)
     {
         // Compare the actual player's physics root; enemies cannot activate this portal.
-        if (!enterToTravel || player == null || other.attachedRigidbody == null) return;
+        if (!enterToTravel || other.attachedRigidbody == null) return;
+        if (player == null) player = FindFirstObjectByType<PlayerMovement>();
+        if (player == null) return;
         if (other.attachedRigidbody.gameObject == player.gameObject) Travel();
     }
 
@@ -49,16 +69,28 @@ public class ScenePortal : MonoBehaviour
     /// </summary>
     public string PickDestination()
     {
+        // Early extraction (kanban t_000de8ee): the ship's console rides the persistent ship onto every
+        // expedition map. Out there it is the Frontier-style "return to base" FTL action - it flies the ship (and
+        // everything aboard) straight back to the HomeShip hub, usable at any time, before any map objective or
+        // the map's own return zone. Only the hub console rolls the next expedition, so the loop is
+        // hub -> map -> console return -> hub -> next map. Map-authored return zones are not aboard and keep
+        // their fixed destination.
+        if (IsShipConsoleAwayFromHub) return HomeShipStaging.HubSceneName;
         if (randomDestinations != null && randomDestinations.Length > 0)
             return randomDestinations[UnityEngine.Random.Range(0, randomDestinations.Length)];
         return destinationScene;
     }
 
+    /// <summary>True for the persistent ship's console while the ship is staged on an expedition map.</summary>
+    public bool IsShipConsoleAwayFromHub =>
+        HomeShipStaging.IsAboardShip(transform) && SceneManager.GetActiveScene().name != HomeShipStaging.HubSceneName;
+
     public void Travel()
     {
         if (travelling || Time.timeScale == 0f) return; // Multiple overlapping colliders must not load twice.
         string destination = PickDestination();
-        Debug.Log($"ScenePortal {name}: travelling to {destination}", this);
+        Debug.Log($"ScenePortal {name}: travelling to {destination}" +
+                  (IsShipConsoleAwayFromHub ? $" (early return from '{SceneManager.GetActiveScene().name}' via ship console)" : ""), this);
         if (!Application.CanStreamedLevelBeLoaded(destination))
         {
             Debug.LogError($"Scene is not enabled in Build Settings: {destination}", this);
@@ -67,8 +99,11 @@ public class ScenePortal : MonoBehaviour
         travelling = true;
         Time.timeScale = 1f;
         // Dan's rule: held + stowed items travel with the player; snapshot the loadout while this scene is alive.
+        // The ship's own storage crate travels with the ship, so it is deliberately not the container captured
+        // here (HomeShipStaging.SceneStorageContainer skips aboard containers; it falls back to the plain scene
+        // lookup when there is no persistent ship).
         var hands = player != null ? player.GetComponent<HandSystem>() : null;
-        PlayerLoadoutCarry.Capture(hands, FindFirstObjectByType<InventoryContainer>());
+        PlayerLoadoutCarry.Capture(hands, HomeShipStaging.SceneStorageContainer());
         // An item being dragged is neither held nor stowed, so it needs its own snapshot before the swap.
         PlayerLoadoutCarry.CaptureDragged(player != null ? player.GetComponent<ItemDragSystem>() : null);
         SceneManager.LoadSceneAsync(destination, LoadSceneMode.Single);

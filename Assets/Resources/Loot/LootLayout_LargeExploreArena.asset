@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1286d40706d949fea1737f52e53c9251, type: 3}
+  m_Name: LootLayout_LargeExploreArena
+  m_EditorClassIdentifier: Assembly-CSharp::LootLayout
+  sceneName: LargeExploreArena
+  defaultPool: {fileID: 11400000, guid: 7ef08d03e147474ebef762bb3a7c7cd6, type: 2}
+  points:
+  - position: {x: 2.5, y: 0.5}
+    note: spawn room, guaranteed coverage
+    minRolls: 1
+    maxRolls: 1
+    guaranteedCoverage: 1
+    poolOverride: {fileID: 0}
+  - position: {x: -11.5, y: 6.5}
+    note: inner north room
+    minRolls: 1
+    maxRolls: 2
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: 6.5, y: 12.5}
+    note: north ring corridor
+    minRolls: 1
+    maxRolls: 2
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: 17.5, y: -0.5}
+    note: east hall
+    minRolls: 1
+    maxRolls: 2
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -22.5, y: -0.5}
+    note: central hall
+    minRolls: 1
+    maxRolls: 2
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -42.5, y: 1.5}
+    note: far west chamber
+    minRolls: 1
+    maxRolls: 2
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
