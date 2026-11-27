@@ -33,6 +33,8 @@ public class HandUI : MonoBehaviour
     const float StatusRowWidth = StatusIconSize + StatusIconGap + StatusLabelWidth;   // 129
     const float StatusRowInnerGap = 2f;                                              // slot centre -> row's inner edge
     static readonly Color StatusBackdropColor = new Color(.07f, .07f, .08f, .95f);    // InventorySandbox.Frame
+    // Compatibility label for the incoming drag observer API.
+    const string OccupiedLabel = "Dragging crate";
 
     [SerializeField] private Image leftHighlight;
     [SerializeField] private Image rightHighlight;
@@ -193,6 +195,7 @@ public class HandUI : MonoBehaviour
                label.text.Replace('\u00A0', ' ').StartsWith(DragPrefix);
     }
 
+    public string OccupiedText => OccupiedLabel;
     void BindSlot(Image slot, HandSystem.HandSlot hand)
     {
         if (slot == null) return;

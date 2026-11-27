@@ -34,10 +34,12 @@ public interface IDragTarget
     /// </summary>
     Sprite DragIcon { get; }
 
+
     /// <summary>
     /// The fixture's authored display name as shown in the hand status hotbar, so the drag reads
     /// "Dragging &lt;display name&gt;" exactly like a loose-item drag does. It is the human-readable name, not
     /// the GameObject name: the crate's is "crate", which keeps the shipped "Dragging crate" feedback.
     /// </summary>
     string DragDisplayName { get; }
+
 }

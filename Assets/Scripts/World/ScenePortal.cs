@@ -44,8 +44,9 @@ public class ScenePortal : MonoBehaviour
         // reference is the player of the unloaded scene, so re-resolve it before the null guard below.
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
 
-        if (enterToTravel || travelling || player == null || player.combatMode) return;
+        if (enterToTravel || travelling || player == null || player.combatMode || Time.timeScale == 0f) return;
         if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
+        if (ExpeditionMenu.PointerOverInterface()) return;
         if (Camera.main == null) return;
         // Pointer pixels must be converted before testing against a world collider.
         Vector2 point = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
@@ -104,8 +105,10 @@ public class ScenePortal : MonoBehaviour
         // lookup when there is no persistent ship).
         var hands = player != null ? player.GetComponent<HandSystem>() : null;
         PlayerLoadoutCarry.Capture(hands, HomeShipStaging.SceneStorageContainer());
-        // An item being dragged is neither held nor stowed, so it needs its own snapshot before the swap.
+        // An item being dragged is neither held nor stowed, so capture it before the scene changes.
         PlayerLoadoutCarry.CaptureDragged(player != null ? player.GetComponent<ItemDragSystem>() : null);
-        SceneManager.LoadSceneAsync(destination, LoadSceneMode.Single);
+        var flow = FindAnyObjectByType<ExpeditionFlow>();
+        if (flow != null) flow.Navigate(destination);
+        else SceneManager.LoadSceneAsync(destination, LoadSceneMode.Single);
     }
 }

@@ -810,8 +810,8 @@ public class CrateDragPlaytest : MonoBehaviour
         yield return CrateToggleOff("gate section", "05-after-crate-drop");
         if (failed) { Finish(); yield break; }
         yield return Settle(4);
-        Expect("releasing Ctrl released the hand booking", !hands.HasDragReservation);
-        Expect("releasing Ctrl cleared the HUD occupied state",
+        Expect("toggling off released the hand booking", !hands.HasDragReservation);
+        Expect("toggling off cleared the HUD occupied state",
             handUi == null || (!handUi.IsOccupiedShown(HandSystem.HandSlot.Left) &&
                                !handUi.IsOccupiedShown(HandSystem.HandSlot.Right) &&
                                !handUi.IsOccupiedIconShown(HandSystem.HandSlot.Left) &&

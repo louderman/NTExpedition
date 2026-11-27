@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 public class HandSystem : MonoBehaviour
@@ -97,6 +96,7 @@ public class HandSystem : MonoBehaviour
     /// icon, so a listener already sees it inside the callback.
     /// </summary>
     public bool ReserveDragHand(HandSlot hand, Sprite icon, string displayName)
+
     {
         if (hasDragReservation) return dragReservedHand == hand;
         hasDragReservation = true;
@@ -107,6 +107,7 @@ public class HandSystem : MonoBehaviour
         Debug.Log($"Hand reserved for dragging: {hand}" +
                   (icon != null ? $" (indicator: {icon.name})" : " (no indicator art)") +
                   (string.IsNullOrEmpty(displayName) ? "" : $" label \"Dragging {displayName}\""));
+
         return true;
     }
 
@@ -297,7 +298,7 @@ public class HandSystem : MonoBehaviour
         var mouse = Mouse.current;
         if (Time.timeScale == 0 || mouse == null || Camera.main == null) { ClearHover(); return; }
         Vector2 screen = mouse.position.ReadValue();
-        if ((EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) || InventorySandbox.PointerOverStorage(screen)) { ClearHover(); return; }
+        if (ExpeditionMenu.PointerOverInterface() || InventorySandbox.PointerOverStorage(screen)) { ClearHover(); return; }
         var world = Camera.main.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -Camera.main.transform.position.z));
         ItemComponent target = null;
         int bestOrder = int.MinValue;

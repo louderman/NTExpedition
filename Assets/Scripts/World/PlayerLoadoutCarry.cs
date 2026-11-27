@@ -76,6 +76,7 @@ public static class PlayerLoadoutCarry
             return;
         }
         if (item.Definition == null) return;
+
         // A dragged BAG keeps its identity (and so its contents): rebuilding it from the definition would arrive
         // empty while its stored items died with the old scene. Other dragged items keep the original behaviour.
         ItemComponent keep = null;
@@ -86,6 +87,7 @@ public static class PlayerLoadoutCarry
             Object.DontDestroyOnLoad(item.gameObject);
             keep = item;
         }
+
         inTransit.Add(new Record
         {
             DefinitionName = item.Definition.name,

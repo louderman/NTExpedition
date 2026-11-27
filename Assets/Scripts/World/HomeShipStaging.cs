@@ -1445,6 +1445,7 @@ public class HomeShipStaging : MonoBehaviour
             // authored duplicate crate, which may still be active when the loadout restore runs before EnterHub
             // has switched it off (kanban t_000de8ee).
             if (c.GetComponentInParent<StorageCrate>(true) != null) continue;
+
             return c;
         }
         return null;

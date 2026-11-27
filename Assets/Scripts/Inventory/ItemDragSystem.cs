@@ -135,6 +135,7 @@ public class ItemDragSystem : MonoBehaviour
         if (Time.timeScale == 0f) return;
         if ((dragged != null && !CtrlHeld) || !CanKeepDragging()) { Drop(); return; }
 
+
         // Re-checked every frame, before the move: entering combat or switching away from the hand that began
         // a fixture drag ends the steer for the rest of the hold, so no stale movement keeps leaking through.
         RefreshSteering();
@@ -201,6 +202,7 @@ public class ItemDragSystem : MonoBehaviour
         steerArmed = pullInputHeld;
         pulling = steerArmed && SteeringGateOpen();
         Debug.Log($"[Drag] grabbed {item.name} ({item.Definition.name}) as \"{DraggedDisplayName}\" on hand {(dragHand.HasValue ? dragHand.Value.ToString() : "none")}");
+
         return true;
     }
 
@@ -223,6 +225,7 @@ public class ItemDragSystem : MonoBehaviour
         // icon on the occupied hand instead of text only, plus its authored display name for the
         // "Dragging crate" label.
         if (hands != null && steerHand.HasValue) hands.ReserveDragHand(steerHand.Value, target.DragIcon, target.DragDisplayName);
+
         steerArmed = pullInputHeld;
         pulling = steerArmed && SteeringGateOpen();
         Debug.Log($"[Drag] grabbed fixture {target.DragLabel} (world object, not an item)" +
@@ -237,6 +240,7 @@ public class ItemDragSystem : MonoBehaviour
             Debug.Log($"[Drag] dropped {DraggedLabel} at {DraggedTransform.position}");
         else if (draggedTarget != null)
             Debug.Log("[Drag] dropped a fixture that no longer exists (destroyed / unloaded)");
+
         dragged = null;
         draggedTarget = null;
         pulling = false;
@@ -346,6 +350,7 @@ public class ItemDragSystem : MonoBehaviour
             return false;
         }
         return true;
+
     }
 
     bool CanKeepDragging(ItemComponent item)

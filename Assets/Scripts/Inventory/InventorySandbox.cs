@@ -176,6 +176,8 @@ public class InventorySandbox : MonoBehaviour
 
     void OnGUI()
     {
+        // IMGUI draws after uGUI; hide it and cancel any drag while an overlay owns input.
+        if (Time.timeScale == 0f) { dragging = null; return; }
         if (bag == null) return;
         // The ship's crate window rides the persistent ship (HomeShipStaging) into every map, but Start() cached
         // the hand system of the scene it was authored in. After a hop that reference is a destroyed object, so
