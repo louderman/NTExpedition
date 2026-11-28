@@ -11,17 +11,70 @@ public class WeaponController : MonoBehaviour
     private Rigidbody2D playerBody;
     private bool weaponAttackDebounce;
     private bool weaponCharging;
+    private float chargeStartedAt;
     private Coroutine swingCoroutine;
     private Coroutine batShoveCoroutine;
+    private Coroutine lungeCoroutine;
     private GameObject activeWeaponVisual;
     private GameObject activeBatShoveVisual;
     private GameObject activeRangedVisual;
     private SpriteRenderer activeRangedPrimaryRenderer;
     private SpriteRenderer activeRangedGlowRenderer;
     private ItemComponent visualizedRangedItem;
+
+    // NTExpedition charged melee (Dan-requested mechanic, not SS14 parity).
+    // A held primary attack scales damage and knockback from 1x up to these caps over
+    // chargeFullTime seconds; releasing before minimumChargeTime is an ordinary strike.
+    //
+    // minimumChargeTime must ALSO be declared on the input action, because SlowTapInteraction only reports
+    // `performed` after its own required duration has elapsed:
+    //   Assets/Settings/Input/InputSystem_Actions.inputactions → Primary Attack → "Tap,SlowTap(duration=0.25)"
+    // Without that parameter the interaction falls back to InputSettings.defaultSlowTapTime (0.5 s), so the
+    // threshold the code documents and the threshold the input actually enforces disagreed: a hold between
+    // 0.25 s and 0.5 s was silently resolved as an ordinary strike. BaseballBatCombatTest asserts the two
+    // numbers still match, because a silent mismatch is invisible in play.
+    [Header("Charged melee")]
+    [SerializeField, Min(0f)] private float minimumChargeTime = .25f;
+    [SerializeField, Min(.1f)] private float chargeFullTime = 1f;
+    [SerializeField, Min(1f)] private float chargedDamageMultiplier = 2f;
+    [SerializeField, Min(1f)] private float chargedKnockbackMultiplier = 2.5f;
+    [Tooltip("Player-sprite lunge distance used by melee swings (matches the shove convention).")]
+    [SerializeField, Min(0f)] private float meleeLungeDistance = .3f;
+    [Tooltip("Extra lunge distance at full charge, so a charged swing visibly reaches further.")]
+    [SerializeField, Min(0f)] private float chargedLungeBonus = .25f;
+    [Tooltip("Swing arc is scaled by this at full charge, so a charged swing covers more ground.")]
+    [SerializeField, Min(0f)] private float chargedArcBonus = .3f;
+    [SerializeField] private AudioSource meleeSwingAudio;
+
+    private readonly List<SpriteRenderer> lungeRenderers = new List<SpriteRenderer>();
+    private readonly List<Vector3> lungeOrigins = new List<Vector3>();
+    private int lastHitSoundIndex;
+
+    /// <summary>True while the melee primary button is being held through the charge window.</summary>
+    public bool IsCharging => HasActiveMeleeWeapon ? weaponCharging : unarmedFallback != null && unarmedFallback.IsCharging;
+
+    /// <summary>
+    /// 0 = at/below the charge threshold (an ordinary strike), 1 = fully charged. This is the value
+    /// every charged effect scales from, and it is what the ActorFlash gauge and the self-test read.
+    /// </summary>
+    public float ChargeFraction01 =>
+        HasActiveMeleeWeapon
+            ? (weaponCharging ? ChargeFraction(Time.time - chargeStartedAt) : 0f)
+            : unarmedFallback != null ? unarmedFallback.ChargeFraction01 : 0f;
+
+    /// <summary>Serialized charge threshold, exposed so tests and diagnostics can read the real value.</summary>
+    public float MinimumChargeTime => minimumChargeTime;
+    public float ChargeFullTime => chargeFullTime;
+
+    /// <summary>Swing clips actually started. Diagnostic counter for the executable self-test.</summary>
+    public int SwingSoundsPlayed { get; private set; }
+    /// <summary>Impact clips actually started. Diagnostic counter for the executable self-test.</summary>
+    public int HitSoundsPlayed { get; private set; }
+    /// <summary>How many melee swings have begun since load. Diagnostic counter.</summary>
+    public int SwingsStarted { get; private set; }
+
     public enum AttackType {PrimaryAttack, SecondaryAttack};
     public enum AttackPower {Quick, BeginCharge, Charged, CancelCharge};
-    public bool IsCharging => HasActiveMeleeWeapon ? weaponCharging : unarmedFallback != null && unarmedFallback.IsCharging;
     public bool HasActiveMeleeWeapon => ActiveWeaponDefinition != null;
     public bool HasActiveRangedWeapon => ActiveRangedWeapon != null;
     public bool IsSwinging => swingCoroutine != null;
@@ -53,6 +106,13 @@ public class WeaponController : MonoBehaviour
         handSystem = GetComponent<HandSystem>();
         actionManager = GetComponent<ActionManager>();
         playerBody = GetComponent<Rigidbody2D>();
+        if (meleeSwingAudio == null)
+        {
+            meleeSwingAudio = GetComponent<AudioSource>();
+            if (meleeSwingAudio == null) meleeSwingAudio = gameObject.AddComponent<AudioSource>();
+            meleeSwingAudio.playOnAwake = false;
+            meleeSwingAudio.spatialBlend = 0f;
+        }
     }
 
     void OnEnable()
@@ -95,16 +155,24 @@ public class WeaponController : MonoBehaviour
             UpdateFallbackRangedVisual(direction);
     }
 
-    // SS14 parity: two-handing the active ranged weapon is a hand state, not an attack, so it works
-    // outside combat mode too (LateUpdate picks the wielded art either way). Returns true when this
-    // input belonged to the wield system, so callers know not to fall through to another action.
+    // SS14 parity: two-handing the active item is a hand state, not an attack, so it works outside combat
+    // mode too (LateUpdate picks the wielded art either way). Returns true when this input belonged to the
+    // wield system, so callers know not to fall through to another action.
+    //
+    // Kanban t_e3f9cbfe: the wield rule is now the ITEM's (ItemDefinition.TwoHanded), not the gun's, so a
+    // two-handed melee item (the baseball bat) toggles through exactly this path. A refusal is reported by
+    // HandSystem and turned into the same feedback a refused trigger pull produces.
     public bool TryToggleTwoHandWield()
     {
         var item = ActiveItem;
-        var ranged = ActiveRangedWeapon;
-        if (handSystem == null || item == null || ranged == null || !ranged.SupportsTwoHandedUse) return false;
-        if (handSystem.IsTwoHandWielded(item)) handSystem.TryUnwield(item);
-        else handSystem.TryWieldActiveItem(item);
+        if (handSystem == null || item == null || !handSystem.IsTwoHandWieldable(item)) return false;
+        if (handSystem.IsTwoHandWielded(item))
+        {
+            handSystem.TryUnwield(item);
+            return true;
+        }
+        var refusal = handSystem.TryWieldActiveItemWithReason(item);
+        if (refusal == HandSystem.WieldRefusal.OffhandBusy) WieldFeedback.ShowOffhandBusy(item);
         return true;
     }
 
@@ -130,9 +198,15 @@ public class WeaponController : MonoBehaviour
             Vector2 rangedDirection = AimDirection();
             float multiplier = GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f;
             bool wielded = handSystem.IsTwoHandWielded(ActiveItem);
-            if (ranged.TryFire((Vector2)transform.position + rangedDirection * .65f,
-                rangedDirection, playerBody, multiplier, wielded))
+            // FireAttempt (not TryFire) so a refusal can be told apart from an empty chamber: everything
+            // that should NOT happen on a one-handed trigger pull - shell spent, pellet launched, gunshot
+            // played, muzzle flashed - is gated inside the attempt before any of it runs.
+            var outcome = ranged.FireAttempt((Vector2)transform.position + rangedDirection * .65f,
+                rangedDirection, playerBody, multiplier, wielded);
+            if (outcome == RangedWeapon.FireOutcome.Fired)
                 LastAttackDirection = ranged.LastShotDirection;
+            else if (outcome == RangedWeapon.FireOutcome.NotWielded)
+                ShowWieldRefusal(ActiveItem);
             return;
         }
         var weapon = ActiveWeaponDefinition;
@@ -143,6 +217,9 @@ public class WeaponController : MonoBehaviour
         }
         if (attackType == AttackType.SecondaryAttack)
         {
+            // A shove is a different body movement: it must not fire while a swing is being wound up, or
+            // the charge would silently survive and release as a charged swing from a shove press.
+            weaponCharging = false;
             bool shoved = unarmedFallback != null
                 && unarmedFallback.ApplyInput(attackType, attackContext, showShoveFx: false);
             if (shoved)
@@ -153,9 +230,14 @@ public class WeaponController : MonoBehaviour
             return;
         }
 
+        float chargedFraction = 0f;
         if (attackContext == AttackPower.BeginCharge)
         {
-            if (!weaponAttackDebounce) weaponCharging = true;
+            if (!weaponAttackDebounce)
+            {
+                weaponCharging = true;
+                chargeStartedAt = Time.time;
+            }
             return;
         }
 
@@ -163,7 +245,10 @@ public class WeaponController : MonoBehaviour
         {
             bool wasCharging = weaponCharging;
             weaponCharging = false;
-            if (!wasCharging) return;
+            // Releasing inside the charge window without ever starting a charge (a tap already resolved
+            // the swing, or a modal guard cancelled it) must not produce a second attack.
+            if (!wasCharging || weaponAttackDebounce) return;
+            chargedFraction = ChargeFraction(Time.time - chargeStartedAt);
         }
         else if (attackContext == AttackPower.Quick)
         {
@@ -173,8 +258,20 @@ public class WeaponController : MonoBehaviour
         if (weaponAttackDebounce) return;
         Vector2 direction = AimDirection();
         weaponAttackDebounce = true;
-        swingCoroutine = StartCoroutine(Swing(weapon, direction));
+        float damageScale = Mathf.Lerp(1f, chargedDamageMultiplier, chargedFraction);
+        float knockbackScale = Mathf.Lerp(1f, chargedKnockbackMultiplier, chargedFraction);
+        if (chargedFraction > 0f)
+            Debug.Log($"Charged bat swing! ({chargedFraction:P0} charge, x{damageScale:0.00} damage)");
+        swingCoroutine = StartCoroutine(Swing(weapon, direction, damageScale, knockbackScale, chargedFraction));
         StartCoroutine(Cooldown(weapon.MeleeCooldown));
+    }
+
+    // 0 = below the charge threshold (an ordinary strike), 1 = fully charged.
+    float ChargeFraction(float heldSeconds)
+    {
+        if (heldSeconds < minimumChargeTime) return 0f;
+        float span = Mathf.Max(.0001f, chargeFullTime - minimumChargeTime);
+        return Mathf.Clamp01((heldSeconds - minimumChargeTime) / span);
     }
 
     public void SwapHands()
@@ -219,18 +316,31 @@ public class WeaponController : MonoBehaviour
             if (renderer.enabled) renderer.sortingOrder = direction.y < 0f ? 20 : 7;
     }
 
-    IEnumerator Swing(ItemDefinition weapon, Vector2 direction)
+    IEnumerator Swing(ItemDefinition weapon, Vector2 direction, float damageScale, float knockbackScale,
+        float chargeFraction)
     {
         LastAttackDirection = direction;
+        CaptureLungeRenderers();
+        SwingsStarted++;
         activeWeaponVisual = new GameObject("Active melee swing");
         activeWeaponVisual.transform.SetParent(transform, false);
         var renderer = activeWeaponVisual.AddComponent<SpriteRenderer>();
         renderer.sprite = weapon.ItemIcon;
         renderer.sortingOrder = direction.y < 0f ? 20 : 7;
 
+        // Swing audio fires once, on the swing itself, hit or miss — Frontier plays SwingSound on every
+        // melee attack (MeleeSoundSystem.PlaySwingSound), which is why a whiff is still audible. The clip
+        // comes from the weapon definition, the same place Frontier keeps MeleeWeaponComponent.SwingSound.
+        PlaySwingSound(weapon);
+        if (lungeCoroutine != null) StopCoroutine(lungeCoroutine);
+        lungeCoroutine = StartCoroutine(AnimatePlayerLunge(direction, weapon.MeleeSwingDuration, chargeFraction));
+
+        // A charged swing is visibly wider: the arc grows with the charge, so the extra reach the damage
+        // multiplier promises is actually on screen instead of only in the numbers.
+        float arc = weapon.MeleeSwingArc * Mathf.Lerp(1f, 1f + chargedArcBonus, chargeFraction);
         float aimAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-        float startAngle = aimAngle + weapon.MeleeSwingArc * .5f;
-        float endAngle = aimAngle - weapon.MeleeSwingArc * .5f;
+        float startAngle = aimAngle + arc * .5f;
+        float endAngle = aimAngle - arc * .5f;
         float elapsed = 0f;
         bool hitApplied = false;
         while (elapsed < weapon.MeleeSwingDuration)
@@ -245,14 +355,30 @@ public class WeaponController : MonoBehaviour
             renderer.sortingOrder = radial.y < 0f ? 20 : 7;
             if (!hitApplied && progress >= .45f)
             {
+                // `hitApplied` is the exactly-once gate for the whole swing: the contact frame is crossed
+                // exactly one time per swing, so a single swing can never queue a second damage batch.
                 hitApplied = true;
-                ApplyMeleeHit(weapon, direction);
+                ApplyMeleeHit(weapon, direction, damageScale, knockbackScale);
             }
             yield return null;
         }
         if (activeWeaponVisual != null) Destroy(activeWeaponVisual);
         activeWeaponVisual = null;
         swingCoroutine = null;
+    }
+
+    // SwingSound is the weapon's own clip; if a definition has none (the unarmed path never reaches here),
+    // fall back to the player's configured source so a silent bat cannot happen again by omission.
+    void PlaySwingSound(ItemDefinition weapon)
+    {
+        var clip = weapon != null ? weapon.MeleeSwingSound : null;
+        if (clip == null && meleeSwingAudio != null) clip = meleeSwingAudio.clip;
+        if (clip == null) return;
+        if (meleeSwingAudio == null) meleeSwingAudio = gameObject.AddComponent<AudioSource>();
+        meleeSwingAudio.playOnAwake = false;
+        meleeSwingAudio.spatialBlend = 0f;
+        meleeSwingAudio.PlayOneShot(clip);
+        SwingSoundsPlayed++;
     }
 
     IEnumerator BatShove(ItemDefinition weapon, Vector2 direction)
@@ -288,12 +414,84 @@ public class WeaponController : MonoBehaviour
         batShoveCoroutine = null;
     }
 
-    void ApplyMeleeHit(ItemDefinition weapon, Vector2 direction)
+    // Moves the player's own sprites along the swing direction and back to their exact baseline,
+    // mirroring UnarmedCombat's shove/punch lunge so a bat swing reads like a body movement.
+    IEnumerator AnimatePlayerLunge(Vector2 direction, float swingDuration, float chargeFraction)
+    {
+        float leg = Mathf.Max(.04f, swingDuration * .45f);
+        float distance = (meleeLungeDistance > 0f ? meleeLungeDistance : .3f)
+            + chargedLungeBonus * chargeFraction;
+        Vector3 offset = new Vector3(direction.x, direction.y, 0f).normalized * distance;
+        yield return AnimateLungeStep(0f, 1f, leg, offset);
+        yield return null;
+        yield return AnimateLungeStep(1f, 0f, leg, offset);
+        RestoreLungeOrigins();
+        lungeCoroutine = null;
+    }
+
+    IEnumerator AnimateLungeStep(float from, float to, float duration, Vector3 offset)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+            float k = Mathf.Lerp(from, to, t);
+            for (int i = 0; i < lungeRenderers.Count; i++)
+            {
+                var sprite = lungeRenderers[i];
+                if (sprite != null) sprite.transform.localPosition = lungeOrigins[i] + offset * k;
+            }
+            yield return null;
+        }
+    }
+
+    void CaptureLungeRenderers()
+    {
+        RestoreLungeOrigins();
+        lungeRenderers.Clear();
+        lungeOrigins.Clear();
+        foreach (var sprite in GetComponentsInChildren<SpriteRenderer>())
+        {
+            if (sprite == null) continue;
+            lungeRenderers.Add(sprite);
+            lungeOrigins.Add(sprite.transform.localPosition);
+        }
+    }
+
+    void RestoreLungeOrigins()
+    {
+        for (int i = 0; i < lungeRenderers.Count; i++)
+            if (lungeRenderers[i] != null) lungeRenderers[i].transform.localPosition = lungeOrigins[i];
+    }
+
+    void ClearLunge()
+    {
+        if (lungeCoroutine != null) StopCoroutine(lungeCoroutine);
+        lungeCoroutine = null;
+        RestoreLungeOrigins();
+        lungeRenderers.Clear();
+        lungeOrigins.Clear();
+    }
+
+    void ApplyMeleeHit(ItemDefinition weapon, Vector2 direction, float damageScale, float knockbackScale)
     {
         Vector2 center = (Vector2)transform.position + direction * (weapon.MeleeRange * .5f);
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
         var hits = Physics2D.OverlapBoxAll(center, new Vector2(weapon.MeleeRange, .9f), angle);
+        // One body, one damage application. OverlapBoxAll returns EVERY collider on a body, so a target
+        // carrying a BoxCollider2D plus a CircleCollider2D arrives twice; this set is what makes a single
+        // swing deal exactly one hit to it. A body that took no damage never enters the set, so a shared
+        // collider cannot suppress a real hit either.
         var damagedBodies = new HashSet<Rigidbody2D>();
+        float buff = GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f;
+        // Frontier's IncreaseDamageOnWield (baseball_bat.yml:19-23) has no Unity hook, so it lives on the
+        // definition and is applied HERE, only while this exact item is gripped two-handed. That makes the
+        // bat's wield rule worth something in play as well as in the HUD.
+        float wieldBonus = handSystem != null && handSystem.IsTwoHandWielded(
+            handSystem.HeldItem(handSystem.CurrentHandSlot)) ? weapon.WieldedDamageBonus : 0f;
+        float damage = (weapon.MeleeDamage + wieldBonus) * damageScale * buff;
+        int damagedCount = 0;
         foreach (var hit in hits)
         {
             var body = hit.attachedRigidbody;
@@ -301,9 +499,37 @@ public class WeaponController : MonoBehaviour
             var health = body.GetComponent<Health>();
             if (health == null || health.CurrentHP <= 0f) continue;
             var movement = body.GetComponent<MobMovement>();
-            if (movement != null) movement.OnKnockback(direction * weapon.MeleeKnockback, .12f);
-            health.TakeDamage(weapon.MeleeDamage * (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
+            if (movement != null) movement.OnKnockback(direction * weapon.MeleeKnockback * knockbackScale, .12f);
+            health.TakeDamage(damage);
+            damagedCount++;
         }
+        // Impact audio: Frontier plays MeleeWeaponComponent.soundHit once per damaged target (MetalThud for
+        // the baseball bat), so a whiff stays silent while a connecting swing thuds exactly once.
+        if (damagedCount > 0) PlayHitSound(weapon, damagedCount);
+    }
+
+    // One impact per swing, not per collider: overlapping targets would otherwise stack the same clip on
+    // itself. The clip is picked from the weapon's own set, matching the MetalThud sound collection.
+    void PlayHitSound(ItemDefinition weapon, int targetCount)
+    {
+        var clips = weapon != null ? weapon.MeleeHitSounds : null;
+        if (clips == null || clips.Length == 0) return;
+        AudioClip clip = null;
+        for (int i = 0; i < clips.Length; i++)
+        {
+            var candidate = clips[(i + lastHitSoundIndex) % clips.Length];
+            if (candidate == null) continue;
+            clip = candidate;
+            lastHitSoundIndex = (lastHitSoundIndex + 1) % clips.Length;
+            break;
+        }
+        if (clip == null) return;
+        if (meleeSwingAudio == null) meleeSwingAudio = gameObject.AddComponent<AudioSource>();
+        meleeSwingAudio.playOnAwake = false;
+        meleeSwingAudio.spatialBlend = 0f;
+        // Quietly louder for a multi-target swing, capped so a crowd cannot spike the mix.
+        meleeSwingAudio.PlayOneShot(clip, Mathf.Min(1f, .8f + .1f * (targetCount - 1)));
+        HitSoundsPlayed++;
     }
 
     IEnumerator Cooldown(float duration)
@@ -311,6 +537,13 @@ public class WeaponController : MonoBehaviour
         yield return new WaitForSeconds(duration);
         weaponAttackDebounce = false;
     }
+
+    /// <summary>
+    /// The one refusal path: an action that needs a two-handed grip was attempted without it. Frontier
+    /// cancels the shot and popups "THIS ITEM must be wielded!" (SharedWieldableSystem.cs:84-99); this is the
+    /// Unity adaptation - no damage, no shell spent, no gunshot, and one shared line of feedback.
+    /// </summary>
+    void ShowWieldRefusal(ItemComponent item) => WieldFeedback.ShowWieldRefusal(item);
 
     void RefreshRangedVisual()
     {
@@ -364,5 +597,6 @@ public class WeaponController : MonoBehaviour
         activeWeaponVisual = null;
         if (activeBatShoveVisual != null) Destroy(activeBatShoveVisual);
         activeBatShoveVisual = null;
+        ClearLunge();
     }
 }

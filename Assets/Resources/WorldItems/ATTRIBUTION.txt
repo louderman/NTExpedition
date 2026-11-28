@@ -60,3 +60,95 @@ Copyright as stated in upstream metadata: https://github.com/discordia-space/CEV
 License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
 The sprite is unchanged; Unity imports it at 32 pixels per unit with point filtering.
 Item: MilkCartonDefinition ("Milk carton"), added by kanban t_000de8ee as drink loot.
+
+
+db_shotgun.rsi / db_shotgun_inhands_64x.rsi
+License: CC-BY-NC-4.0
+https://creativecommons.org/licenses/by-nc/4.0/
+Copyright (upstream meta.json, verbatim):
+  sprites: "Taken from https://github.com/tgstation/tgstation/ at commit fb2d71495bfe81446159ef528534193d09dd8d34, bolt-open modified from icon.png by Flareguy"
+  inhands: "Taken from https://github.com/tgstation/tgstation/ at commit fb2d71495bfe81446159ef528534193d09dd8d34, wield sprites by RiceMar1244"
+Note: non-commercial licence; used in a non-commercial school project.
+Source: Frontier Station Resources/Textures/Objects/Weapons/Guns/Shotguns/.
+Original sheets and source metadata retained in DoubleBarrelArt; individual static directional frames extracted losslessly without resizing, recolouring or redrawing.
+
+shotgun_shell.rsi, bullets.rsi (pellet) and Frontier gun audio
+License: CC-BY-SA-3.0, https://creativecommons.org/licenses/by-sa/3.0/
+Copyright as stated in upstream metadata:
+  shotgun_shell.rsi: "https://github.com/discordia-space/CEV-Eris/raw/e1d495c3faf4642b6ec1c4be8acc7cd5bc51d785/icons/obj/ammo.dmi, improvised ammo from https://github.com/tgstation/tgstation/ at commit fb2d71495bfe81446159ef528534193d09dd8d34, uranium ammo is a modification of the slug sprite by Boaz1111"
+  bullets.rsi (pellet): "Taken from cev-eris at https://github.com/discordia-space/CEV-Eris/raw/56cbafd6ad8c013ccd5472d6c4a0db790f7f872a | modified by erhardsteinhauer(discord/github)"
+Source: Frontier Station Resources/Textures/Objects/Weapons/Guns/Ammunition/Casings/shotgun_shell.rsi,
+        Resources/Textures/_NF/Objects/Weapons/Guns/Ammunition/Projectiles/bullets.rsi
+Files: DoubleBarrelArt/shotgun_shell/shell-live.png (base.png), shell-spent.png (base-spent.png),
+       DoubleBarrelArt/shotgun_shell/pellet.png (bullets.rsi/pellet.png)
+Only the base/base-spent/pellet frames were extracted; pixels are unchanged.
+
+Audio (Frontier Station audio tree; licences are per file, NOT the repository licence):
+Frontier's own LEGAL.md:27 states "Assets have distinct licenses in attributions.yml and meta.json
+files which must be followed individually." The repository code licence (LICENSE-AGPLv3.txt /
+LICENSE-MIT.txt) therefore does NOT cover these .ogg files. Three of the five are documented by
+Frontier per file in Resources/Audio/Weapons/Guns/sources.json; two are NOT and their upstream
+provenance is unrecorded (see the note below).
+  Assets/Audio/FrontierShotgun/shotgun-fire.ogg    <- Resources/Audio/Weapons/Guns/Gunshots/shotgun.ogg
+    sources.json:34  https://github.com/discordia-space/CEV-Eris/blob/01f7518e0f8177734a6579aba2bbf76024aa96c4/sound/weapons/guns/fire/shotgunp_fire.ogg
+  Assets/Audio/FrontierShotgun/shotgun-empty.ogg   <- Resources/Audio/Weapons/Guns/Empty/empty.ogg
+    sources.json:15  https://github.com/tgstation/tgstation/commit/d4f678a1772007ff8d7eddd21cf7218c8e07bfc0
+  Assets/Audio/FrontierShotgun/shotgun-insert.ogg  <- Resources/Audio/Weapons/Guns/MagIn/bullet_insert.ogg
+    PROVENANCE NOT RECORDED UPSTREAM. bullet_insert.ogg is absent from sources.json and from every
+    Resources/Audio attributions.yml. Not a substitute for shotgun_insert.ogg (different file, listed
+    at sources.json:50 as CEV-Eris .../interact/shotgun_insert.ogg).
+  Assets/Audio/FrontierShotgun/shotgun-rack.ogg    <- Resources/Audio/Weapons/Guns/Cock/smg_cock.ogg
+    PROVENANCE NOT RECORDED UPSTREAM. smg_cock.ogg is absent from sources.json and from every
+    Resources/Audio attributions.yml. It IS the BallisticAmmoProvider SoundRack default
+    (Content.Shared/Weapons/Ranged/Components/BallisticAmmoProviderComponent.cs:13-14), so it is the
+    correct clip for the weapon, but its upstream origin and licence are unestablished.
+  Assets/Audio/FrontierShotgun/shotgun-casing.ogg  <- Resources/Audio/Weapons/Guns/Casings/shotgun_fall.ogg
+    PROVENANCE NOT RECORDED UPSTREAM. shotgun_fall.ogg is absent from sources.json and from every
+    Resources/Audio attributions.yml, although the ShellEject sound collection
+    (Resources/Prototypes/Entities/Objects/Weapons/Guns/Ammunition/sound_collections.yml:7-11) names it
+    as the only file.
+Two clips therefore carry no recorded licence. They are unproven, not licence-free; replace them
+before any non-school distribution. Recorded here rather than asserted away.
+These five clips are the exact file paths referenced by the upstream YAML
+(Gun.soundGunshot / soundEmpty, BallisticAmmoProvider SoundRack / SoundInsert, casing drop).
+sha256 (live, first 16 hex): shotgun-fire 9825881f71035457, shotgun-empty a47dd0ce367b0465,
+  shotgun-rack a43ddb8e4c4ffe9a, shotgun-insert 7193a5df6b8a65b6, shotgun-casing f5f2f467624bc2fa
+
+Melee swing and impact audio (Frontier Station audio tree; per-file licences)
+melee swing sound (whiff) and bat impact sound, imported byte-identical, no edits:
+  Assets/Audio/SS14/Melee/punchmiss.ogg  <- Resources/Audio/Weapons/punchmiss.ogg
+    MeleeWeaponComponent.SwingSound default (Content.Shared/Weapons/Melee/MeleeWeaponComponent.cs:143)
+    License: CC-BY-SA-3.0. Byte-identical to tgstation at commit
+    d4f678a1772007ff8d7eddd21cf7218c8e07bfc0 (sound/weapons/punchmiss.ogg, sha256 9110492d82854066...);
+    that repository states all assets are CC BY-SA 3.0 unless otherwise indicated, and no per-file
+    exception exists in either Frontier or tgstation. Absent from Frontier attributions.yml.
+  Assets/Audio/SS14/Melee/metal_thud1.ogg <- Resources/Audio/Effects/metal_thud1.ogg
+  Assets/Audio/SS14/Melee/metal_thud2.ogg <- Resources/Audio/Effects/metal_thud2.ogg
+  Assets/Audio/SS14/Melee/metal_thud3.ogg <- Resources/Audio/Effects/metal_thud3.ogg
+    The MetalThud collection (Resources/Prototypes/SoundCollections/hit_impacts.yml:1-6), referenced
+    by baseball_bat.yml:16-17 as MeleeWeaponComponent.soundHit.
+    License: CC-BY-SA-3.0
+    Copyright (Resources/Audio/Effects/attributions.yml:140-143, verbatim): "CM-SS13 at 84dc482572649ae7c2264c71ea1fe9fd169e4774"
+    Source: https://github.com/cmss13-devs/cmss13
+sha256 (full): punchmiss 9110492d82854066de37453f677c66a65069f6e0cc30b96a0b50b5e02142f6b8,
+  metal_thud1 b7af584d82804ea039c8dd520c6580f1f7bb54aeffa626543576bd3b462e90e9,
+  metal_thud2 6fb084fd65dabfd05d6a619992ec000766e92df23b7f595ace24b8a7d3e13636,
+  metal_thud3 b854b96d9b8932b80998edf150e194fb6fc6b0d1cec14f23b29331e91bb44b33
+Per-file provenance also recorded in Assets/Audio/SS14/Melee/*.source-meta.json.
+
+Mob melee attack feedback reuses the same two sets (kanban t_87ffd067)
+  No new files were imported. MobAttackFeedback references the clips above by GUID:
+  swing = Assets/Audio/SS14/Melee/punchmiss.ogg, impact = Assets/Audio/SS14/Melee/metal_thud1/2/3.ogg.
+  Same Frontier paths and the same CC-BY-SA-3.0 licences as the player's bat, so the attribution above
+  covers them; the mob plays the swing clip on every attack and an impact clip only on a connecting
+  strike, matching Frontier's MeleeWeaponComponent SwingSound/soundHit split.
+
+Two-handed wield refusal click (kanban t_e3f9cbfe)
+  Assets/Resources/WieldFeedback/wield-refusal.ogg <- Frontier Station Resources/Audio/UserInterface/click.ogg
+    Imported byte-identical, no edits (sha256 5edd7039bba78425a5922830bb705abb44aab9aa888afa5915d0be147b922c2a).
+    License: CC0-1.0
+    Copyright (Resources/Audio/UserInterface/attributions.yml:1-5, verbatim): "Made by el_boss, edited by mirrorcult"
+    Source: https://freesound.org/people/el_boss/sounds/677861/
+    Used as the audible half of a REFUSED two-handed action (an unwielded trigger pull, or the wield key
+    pressed with an occupied offhand). It is deliberately NOT the gunshot clip: "no audio fire cue" is a hard
+    requirement for a refused shot, so the failure must never sound like a shot.

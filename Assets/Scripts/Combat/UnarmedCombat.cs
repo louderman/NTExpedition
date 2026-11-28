@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -12,6 +13,18 @@ public class UnarmedCombat : MonoBehaviour
     [SerializeField] float attackDamage;
     [SerializeField, Min(0f)] float punchKnockbackStrength = 0.5f;
     [SerializeField, Min(0f)] float punchKnockbackDuration = 0.12f;
+    // NTExpedition charged punch (Dan-requested mechanic, not SS14 parity). Holding primary winds
+    // up; releasing after minimumChargeTime scales damage and knockback up to the caps below.
+    [Header("Charged punch")]
+    [SerializeField, Min(0f)] float minimumChargeTime = 0.25f;
+    [SerializeField, Min(.1f)] float chargeFullTime = 1f;
+    [SerializeField, Min(1f)] float chargedDamageMultiplier = 2f;
+    [SerializeField, Min(1f)] float chargedKnockbackMultiplier = 2.5f;
+    // A charged punch is visibly a lunge, not just a bigger number: the sprite travels further and the
+    // punch FX grows. Both scale from 0 (ordinary jab) to 1 (fully charged).
+    [SerializeField, Min(0f)] float chargedLungeBonus = 0.18f;
+    [SerializeField, Min(1f)] float chargedEffectScale = 1.6f;
+    float chargeStartedAt;
     [SerializeField] float attackCooldown;
     [SerializeField] float shoveStrength;
     [SerializeField] float shoveDuration;
@@ -23,6 +36,12 @@ public class UnarmedCombat : MonoBehaviour
     private ActionManager actionManager;
     private bool _isCharging = false;
     public bool IsCharging {get { return _isCharging;}}
+
+    /// <summary>0 below the charge threshold, ramping to 1 at chargeFullTime.</summary>
+    public float ChargeFraction01 => _isCharging ? ChargeFraction(Time.time - chargeStartedAt) : 0f;
+    public float MinimumChargeTime => minimumChargeTime;
+    public float ChargedDamageMultiplier => chargedDamageMultiplier;
+    public float ChargedKnockbackMultiplier => chargedKnockbackMultiplier;
 
 
     // AI-generated debug visualization only; mirrors the shove query.
@@ -67,6 +86,7 @@ public class UnarmedCombat : MonoBehaviour
             }
             if(attackContext == WeaponController.AttackPower.BeginCharge && !attackDebounce)
             {
+                chargeStartedAt = Time.time;
                 ChargeStartup(); 
             }
             if(attackContext == WeaponController.AttackPower.Charged)
@@ -74,8 +94,10 @@ public class UnarmedCombat : MonoBehaviour
                 bool wasCharging = _isCharging; 
                 _isCharging = false; 
                 if(!wasCharging || attackDebounce) return false;
-                Debug.Log("Charged Punch!"); 
-                Punch(); // TODO; distinct feedback for charging the punch
+                float fraction = ChargeFraction(Time.time - chargeStartedAt);
+                Debug.Log($"Charged Punch! ({fraction:P0} charge)");
+                Punch(Mathf.Lerp(1f, chargedDamageMultiplier, fraction),
+                    Mathf.Lerp(1f, chargedKnockbackMultiplier, fraction), fraction);
                 attackDebounce = true;
                 StartCoroutine(Cooldown(attackCooldown, true));
                 return true;
@@ -97,7 +119,16 @@ public class UnarmedCombat : MonoBehaviour
         _isCharging = true;
         Debug.Log("Charging...");
     }
-    void Punch()
+
+    // 0 = below the charge threshold (an ordinary strike), 1 = fully charged.
+    float ChargeFraction(float heldSeconds)
+    {
+        if (heldSeconds < minimumChargeTime) return 0f;
+        float span = Mathf.Max(.0001f, chargeFullTime - minimumChargeTime);
+        return Mathf.Clamp01((heldSeconds - minimumChargeTime) / span);
+    }
+
+    void Punch(float damageScale = 1f, float knockbackScale = 1f, float chargeFraction = 0f)
     {
         Vector2 mouseScreen = actionManager.crosshairPosition; // reads pixel perfect position of mouse
         Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(mouseScreen); // converts that to an actual point in realspace
@@ -109,6 +140,10 @@ public class UnarmedCombat : MonoBehaviour
 
         Quaternion hitboxRotation = Quaternion.Euler(0f, 0f, angle - 90f);
         GameObject effect = Instantiate(shoveFX, hitboxPosition, hitboxRotation);
+        // The punch FX is the only visual a fist has, so it is also the charged tell: a fully charged punch
+        // throws a visibly larger burst than a jab.
+        if (chargeFraction > 0f)
+            effect.transform.localScale = Vector3.one * Mathf.Lerp(1f, chargedEffectScale, chargeFraction);
         Destroy(effect, 0.3f);
 
         // AI-generated debug visualization only: show this shove box for one second.
@@ -120,14 +155,18 @@ public class UnarmedCombat : MonoBehaviour
 
         Vector2 impulseVector = toMouse.normalized * shoveStrength;
 
+        // One body, one damage application — the same rule the bat swing follows. OverlapBoxAll returns
+        // every collider on a body, so without this set a target with two colliders takes the punch twice.
+        var punchedBodies = new HashSet<Rigidbody2D>();
+        int damagedTargets = 0;
         foreach(Collider2D hit in allHit)
         {
             if(hit.attachedRigidbody == protagBody || hit.attachedRigidbody == null)
             {
                 continue;
             }
-            Debug.Log($"Entities hit: {hit}");
             Rigidbody2D targetBody = hit.attachedRigidbody;
+            if (!punchedBodies.Add(targetBody)) continue;
             Health mobHealth = targetBody.GetComponent<Health>();
             if(mobHealth != null)
             {
@@ -136,8 +175,11 @@ public class UnarmedCombat : MonoBehaviour
                 {
                     MobMovement movement = targetBody.GetComponent<MobMovement>();
                     if (movement != null)
-                        movement.OnKnockback(toMouse.normalized * punchKnockbackStrength, punchKnockbackDuration);
-                    mobHealth.TakeDamage(attackDamage * (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
+                        movement.OnKnockback(toMouse.normalized * punchKnockbackStrength * knockbackScale,
+                            punchKnockbackDuration);
+                    mobHealth.TakeDamage(attackDamage * damageScale *
+                        (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
+                    damagedTargets++;
                 }
             }
             else
@@ -145,14 +187,19 @@ public class UnarmedCombat : MonoBehaviour
                 Debug.Log("you aint breaking this, dummy.");
             }
         }
-        if(allHit.Count() > 0)
+        // The impact sound belongs to a connecting punch, not to any overlap: swinging at the player's own
+        // body or at an indestructible prop used to play it for free.
+        if(damagedTargets > 0 && punchAudio != null)
         {
             punchAudio.Play();
         }
         SpriteRenderer spriteChild = protagBody.GetComponentInChildren<SpriteRenderer>();
         Vector3 originVector = spriteChild.transform.localPosition;
         Vector3 impulseVector3 = new(impulseVector.x, impulseVector.y, 0f);
-        Vector3 destinationVector = spriteChild.transform.localPosition + impulseVector3.normalized * 0.3f;
+        // The same sprite translation the shove uses, extended by the charge so a wound-up punch travels
+        // visibly further than a jab.
+        float lunge = 0.3f + chargedLungeBonus * Mathf.Clamp01(chargeFraction);
+        Vector3 destinationVector = spriteChild.transform.localPosition + impulseVector3.normalized * lunge;
         StartCoroutine(PlayShoveAnimation(originVector, destinationVector));
     }
 

@@ -25,3 +25,13 @@ MonoBehaviour:
   meleeSwingDuration: 0.24
   meleeKnockback: 0.8
   meleeSpriteAngle: 45
+  meleeSwingSound: {fileID: 8300000, guid: c44f0b5f7fbf3461e4d9d289d3fbbd61, type: 3}
+  meleeHitSounds:
+  - {fileID: 8300000, guid: 7e7dc659104c7b61725f9141b9c1cf1b, type: 3}
+  - {fileID: 8300000, guid: 87261beabb11e5cce4ccc0a7ef033b2f, type: 3}
+  - {fileID: 8300000, guid: f8d4c19bc844a9a4a41880560fea8bb9, type: 3}
+  isBag: 0
+  bagCapacity: {x: 4, y: 3}
+  twoHanded: 1
+  shortName: Bat
+  wieldedDamageBonus: 5

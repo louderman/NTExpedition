@@ -20,6 +20,32 @@ Populating an exploration map with food, water, junk and weapons is now a data e
 A scene gets loot **only** if `Resources/Loot/LootLayout_<SceneName>.asset` exists, so the hub, menu and loading
 scenes are excluded without a hard-coded list.
 
+## Current weapon rates (weapons and ammunition)
+
+All weights live in **one place**: `Assets/Resources/Loot/ExplorationLoot.asset` → `entries`. The table below is a
+read of that file (`python3 loot_rates.py` in the verification bundle re-prints it from the asset). `weight` is
+relative within the whole table; `chance/roll` is `weight / total weight`, i.e. the odds a single random roll
+picks that entry.
+
+| Item | weight | chance per roll | amount |
+| --- | --- | --- | --- |
+| Baseball bat | 1 | 10.10% | 1 |
+| Proto-kinetic accelerator | 0.5 | 5.05% | 1 |
+| Double-barrel shotgun | 0.35 | 3.54% | 1 |
+| **Shell (.50 buckshot)** | **0.05** | **0.51%** | 2 |
+
+Total table weight is 9.9, so shells are **7x rarer than the rarest other entry** and **20x rarer than the bat**.
+
+**Shells are deliberately super rare.** A shell entry only ever lands on a *random* roll, so at one shell entry
+per roll the practical rate per map visit is: DebugArena ≈ 4% of visits, LargeExploreArena ≈ 6%, LargeBattleArena
+≈ 5% (≈ 0.08-0.13 shells per visit). To retune, change `weight` on the shell entry in
+`ExplorationLoot.asset` — nothing else reads it, and `0` disables shells in loot entirely without touching code.
+
+The bat and the shotgun are already obtainable through the same pool, so there is no second placement path for
+them: the bat is also a HomeShip starter item (`BaseballBatSpawner`) and the shotgun has its own authored pickup
+with two spare shells (`DoubleBarrelShotgunSpawner`). The pool is what makes them findable **on expedition maps**
+as well; it does not duplicate the HomeShip placements.
+
 ## Edit an existing map
 
 1. Open `Assets/Resources/Loot/LootLayout_<SceneName>.asset` in the inspector.

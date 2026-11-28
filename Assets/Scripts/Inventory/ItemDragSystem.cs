@@ -313,6 +313,9 @@ public class ItemDragSystem : MonoBehaviour
         // Combat mode is a hands-busy state in this project (HandSystem.TryPickup refuses too), so an item
         // cannot be taken hold of while fighting; ActionManager also drops an existing drag on the toggle.
         if (movement != null && movement.combatMode) return false;
+        // Kanban t_e3f9cbfe: a two-handed grip owns BOTH hands, so there is no hand free to steer a drag with.
+        // Refusing here keeps the HUD's "Wielding <item>" line and an active drag from contradicting each other.
+        if (hands != null && hands.TwoHandWieldedItem != null) return false;
         var flight = item.GetComponent<ItemThrow>();
         if (flight != null && flight.IsMoving) return false;
         return IsInReach(item.GetComponent<Collider2D>());
@@ -323,6 +326,7 @@ public class ItemDragSystem : MonoBehaviour
     {
         if (!Alive(target) || !target.CanStartDrag) return false;
         if (movement != null && movement.combatMode) return false;
+        if (hands != null && hands.TwoHandWieldedItem != null) return false;   // both hands are gripping
         return IsInReach(target.DragCollider);
     }
 

@@ -45,7 +45,11 @@ public class ProtoKineticAcceleratorSpawner : MonoBehaviour
     static bool RunningLegacySelfTest()
     {
         string[] args = Environment.GetCommandLineArgs();
+        // --shotgun-self-test is included for the same reason as the others: the accelerator must not claim the
+        // starting hand, because the weapon under test needs to be picked up by a free hand first.
         return Array.IndexOf(args, "--baseball-bat-self-test") >= 0
+            || Array.IndexOf(args, "--shotgun-self-test") >= 0
+            || Array.IndexOf(args, "--two-hand-wield-self-test") >= 0
             || Array.IndexOf(args, "--pickup-self-test") >= 0
             || Array.IndexOf(args, "--release-self-test") >= 0
             || Array.IndexOf(args, "--inventory-transfer-self-test") >= 0;

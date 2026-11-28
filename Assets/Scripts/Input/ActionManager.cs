@@ -12,6 +12,8 @@ public class ActionManager : MonoBehaviour
     private PlayerMovement playerMovement;
     private ExpeditionerStateController actorState;
     private InputAction releaseItemAction;
+    private InputAction reloadAction;
+    private InputAction unloadAction;
     private InputAction dragGrabAction;
     private InputAction dragPullAction;
     void OnEnable()
@@ -19,6 +21,12 @@ public class ActionManager : MonoBehaviour
         var playerInput = GetComponent<PlayerInput>();
         releaseItemAction = FindAction(playerInput, "Player/ReleaseItem");
         if (releaseItemAction != null) releaseItemAction.performed += OnReleaseItem;
+        // R / G operate the chamber-fed shotgun through the SAME hand system the other item actions use
+        // (there is no parallel weapon framework): R inserts the held/off-hand shell, G unloads the gun.
+        reloadAction = FindAction(playerInput, "Player/PlayerReload");
+        if (reloadAction != null) reloadAction.performed += OnReload;
+        unloadAction = FindAction(playerInput, "Player/PlayerUnload");
+        if (unloadAction != null) unloadAction.performed += OnUnload;
         // Ctrl + left click grabs a world item, right click pulls it: both are ordinary bound buttons, so
         // they are subscribed here exactly like ReleaseItem instead of being listed in a scene's events.
         dragGrabAction = FindAction(playerInput, "Player/DragGrab");
@@ -34,6 +42,10 @@ public class ActionManager : MonoBehaviour
     {
         if (releaseItemAction != null) releaseItemAction.performed -= OnReleaseItem;
         releaseItemAction = null;
+        if (reloadAction != null) reloadAction.performed -= OnReload;
+        reloadAction = null;
+        if (unloadAction != null) unloadAction.performed -= OnUnload;
+        unloadAction = null;
         if (dragGrabAction != null) dragGrabAction.performed -= OnDragGrab;
         dragGrabAction = null;
         if (dragPullAction != null)
@@ -53,6 +65,20 @@ public class ActionManager : MonoBehaviour
         var keyboard = context.control.device as Keyboard;
         bool throwing = keyboard != null && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
         handSystem.ReleaseActiveItem(throwing, crosshairPosition);
+    }
+
+    // R: load a shell into the chamber-fed shotgun (the existing hand/weapon systems, no new framework).
+    public void OnReload(InputAction.CallbackContext context)
+    {
+        if (!context.performed || Time.timeScale == 0f || handSystem == null) return;
+        handSystem.TryOperateShotgun();
+    }
+
+    // G: eject the loaded shells back onto the floor.
+    public void OnUnload(InputAction.CallbackContext context)
+    {
+        if (!context.performed || Time.timeScale == 0f || handSystem == null) return;
+        handSystem.TryUnloadShotgun();
     }
 
     // Ctrl + left click, SS14 style: grab the item under the cursor and pull it around the room without
@@ -140,20 +166,30 @@ public class ActionManager : MonoBehaviour
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
             return;
         }
+        if(context.interaction is TapInteraction && context.started)
+        {
+            // Start the wind-up on PRESS, not when SlowTap later claims the action. A Tap interaction fires
+            // `started` immediately on button-down; SlowTap only reports its own `started` once Tap's 0.2 s
+            // window expires and it can no longer be a tap. Charging from SlowTap's `started` therefore began
+            // ~0.2 s into the press, which made a documented 0.25 s threshold behave like 0.45 s in play.
+            // Starting here means the charge clock matches the button, so minimumChargeTime means what it says.
+            weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+        }
         if(context.interaction is TapInteraction && context.performed)
         {
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Quick);
         }
-        if(context.interaction is SlowTapInteraction && context.started)
-        {
-            weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
-        }
+        // A TapInteraction `canceled` means the press outlasted the tap window, so SlowTap owns it from here
+        // and will deliver either the charged release or its own canceled→Quick fallback below. Nothing to do
+        // on the Tap cancellation itself; cancelling the charge here would kill the wind-up.
         if(context.interaction is SlowTapInteraction && context.performed)
         {
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Charged);
         }
         if(context.interaction is SlowTapInteraction && context.canceled)
         {
+            // Released after Tap's window but before SlowTap's required duration: still a real press-and-
+            // release, so it resolves as an ordinary strike rather than vanishing.
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Quick);
         }
     }

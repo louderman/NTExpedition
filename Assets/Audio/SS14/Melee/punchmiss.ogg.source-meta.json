@@ -1,0 +1,14 @@
+{
+  "file": "punchmiss.ogg",
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Taken from tgstation (sound/weapons/punchmiss.ogg). Byte-identical to tgstation at commit d4f678a1772007ff8d7eddd21cf7218c8e07bfc0, whose README states all assets are CC BY-SA 3.0 unless otherwise indicated; no per-file exception exists in Frontier or tgstation for this file.",
+  "source": "https://github.com/tgstation/tgstation/blob/d4f678a1772007ff8d7eddd21cf7218c8e07bfc0/sound/weapons/punchmiss.ogg",
+  "importedFrom": {
+    "repository": "https://github.com/new-frontiers-14/frontier-station-14",
+    "revision": "fc74013522ef2ee1c5049c986748c9f0866fb4c3",
+    "path": "Resources/Audio/Weapons/punchmiss.ogg"
+  },
+  "sha256": "9110492d82854066de37453f677c66a65069f6e0cc30b96a0b50b5e02142f6b8",
+  "changes": "None; byte-identical to the upstream file.",
+  "metadataOrigin": "NTExpedition project record; not an upstream metadata file. License taken from the upstream per-file attributions.yml entry that covers this file."
+}

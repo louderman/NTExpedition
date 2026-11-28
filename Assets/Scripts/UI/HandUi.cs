@@ -26,6 +26,10 @@ public class HandUI : MonoBehaviour
     // as a child of that bar and drawn ON it (the bar is the background, so no backdrop is made), and the drag
     // icon sits in the hand's own slot. The floating row above is only the fallback for a HUD without bars.
     const string DragPrefix = "Dragging ";
+    // Kanban t_e3f9cbfe: the two-handed wield line. Both bars show it at once, because the item holds both
+    // hands; it uses the definition's SHORT name so the 80 px bar renders "Wielding Shotgun" in full instead
+    // of ellipsising "Wielding Double-barrel shotgun".
+    const string WieldPrefix = "Wielding ";
     const float StatusIconSize = 16f;
     const float StatusIconGap = 3f;
     const float StatusLabelWidth = 110f;
@@ -59,6 +63,9 @@ public class HandUI : MonoBehaviour
     Image leftOccupiedIcon, rightOccupiedIcon;
     Image leftBackdrop, rightBackdrop;
     string leftShownText, rightShownText;
+    // True once ApplyWieldIcons has painted the wielding item into BOTH slots, so the frame the grip ends is
+    // the only one that has to hand the slots back to their own held items.
+    bool wieldRestorePending;
     public Image LeftItemIcon => leftItemIcon;
     public Image RightItemIcon => rightItemIcon;
     public Image LeftSlot => leftSlot;
@@ -97,6 +104,9 @@ public class HandUI : MonoBehaviour
         if (rightLabel == null)
             rightLabel = rightStatusBar != null ? MakeBarLabel(rightStatusBar, "Right hand status")
                                                 : MakeStatusLabel(rightParent, "Right hand status", rightOutward);
+        // A new scene means new HUD objects: drop the cached wield-feedback label (a child of the previous
+        // scene's bar) so the next refusal rebuilds it against this scene's bars.
+        WieldFeedback.ResetSceneCache();
         if (leftBackdrop == null && leftStatusBar == null)
             leftBackdrop = MakeBackdrop(leftParent, "Left hand status backdrop", leftOutward);
         if (rightBackdrop == null && rightStatusBar == null)
@@ -131,6 +141,8 @@ public class HandUI : MonoBehaviour
         if (handSystem == null) return;
         ApplyStatus(HandSystem.HandSlot.Left);
         ApplyStatus(HandSystem.HandSlot.Right);
+        ApplyWieldIcons();
+        WieldFeedback.Tick();
     }
 
     // Which way this hand's row has to grow so it never reaches its sibling's row: away from the other slot.
@@ -156,6 +168,23 @@ public class HandUI : MonoBehaviour
     {
         var label = hand == HandSystem.HandSlot.Left ? leftLabel : rightLabel;
         return label != null && label.enabled && IsDragLabel(hand);
+    }
+
+    /// <summary>
+    /// True while that hand's status row is the two-handed wield line ("Wielding ...", the same text in both
+    /// bars). Exposed so the executable self-test can assert the rule through the real HUD, not a re-derivation.
+    /// </summary>
+    public bool IsWieldShown(HandSystem.HandSlot hand)
+    {
+        var label = hand == HandSystem.HandSlot.Left ? leftLabel : rightLabel;
+        return label != null && label.enabled &&
+               Normalised(hand).StartsWith(WieldPrefix, System.StringComparison.Ordinal);
+    }
+
+    string Normalised(HandSystem.HandSlot hand)
+    {
+        var label = hand == HandSystem.HandSlot.Left ? leftLabel : rightLabel;
+        return label == null || label.text == null ? "" : label.text.Replace('\u00A0', ' ');
     }
 
     /// <summary>True while the drag icon for that hand is on screen (used by the drag observer).</summary>
@@ -188,11 +217,10 @@ public class HandUI : MonoBehaviour
 
     bool IsDragLabel(HandSystem.HandSlot hand)
     {
-        var label = hand == HandSystem.HandSlot.Left ? leftLabel : rightLabel;
         // The visible text uses non-breaking spaces (so a long name cannot wrap), so compare through the
         // normalised form - otherwise this predicate would never see its own "Dragging " prefix.
-        return label != null && label.text != null &&
-               label.text.Replace('\u00A0', ' ').StartsWith(DragPrefix);
+        var text = Normalised(hand);
+        return text.Length > 0 && text.StartsWith(DragPrefix, System.StringComparison.Ordinal);
     }
 
     public string OccupiedText => OccupiedLabel;
@@ -250,6 +278,8 @@ public class HandUI : MonoBehaviour
     }
 
     // What one hand should say right now, read from the authoritative state:
+    //   a two-handed wield -> "Wielding <short name>" in BOTH bars (kanban t_e3f9cbfe: the item occupies both
+    //                         hands, so both bars show the same line and no offhand item can be shown there)
     //   a drag (fixture booking, or a loose item taken hold of) -> "Dragging <display name>" + its own icon
     //   a held item                                             -> the item's bare authored display name
     //   empty                                                   -> nothing
@@ -258,6 +288,14 @@ public class HandUI : MonoBehaviour
         text = null;
         icon = null;
         if (handSystem == null) return;
+        // The wield line wins over everything: while an item is gripped two-handed it physically owns both
+        // hands, and the offhand is reserved by the wield itself, so there is nothing else to report there.
+        var wielded = handSystem.TwoHandWieldedItem;
+        if (wielded != null && wielded.Definition != null)
+        {
+            text = WieldPrefix + wielded.Definition.ShortName;
+            return;
+        }
         if (handSystem.IsDragHandReserved(hand))
         {
             var name = handSystem.DragReservedName;
@@ -313,6 +351,42 @@ public class HandUI : MonoBehaviour
             var itemIcon = hand == HandSystem.HandSlot.Left ? leftItemIcon : rightItemIcon;
             if (itemIcon != null) itemIcon.enabled = itemIcon.sprite != null && !iconShown;
         }
+    }
+
+    // The two slots still show the item's own icon while it is wielded two-handed: the wield line is the
+    // LABEL, and a slot with no icon would read as an empty hand next to it. The owning hand's icon is already
+    // correct from DisplayItem; this copies it to the reserved offhand so both slots agree.
+    //
+    // It deliberately does NOTHING while nothing is wielded: the per-hand icons are DisplayItem's business, and
+    // writing to them every frame regardless would fight that (it would re-enable a slot the release path had
+    // just cleared, and mask a genuinely empty hand).
+    void ApplyWieldIcons()
+    {
+        var wielded = handSystem != null ? handSystem.TwoHandWieldedItem : null;
+        bool wielding = wielded != null && wielded.Definition != null && wielded.Definition.ItemIcon != null;
+        if (!wielding)
+        {
+            if (wieldRestorePending)
+            {
+                // The grip just ended: hand each slot back to its own held item, once.
+                RestoreItemIcon(HandSystem.HandSlot.Left, leftItemIcon);
+                RestoreItemIcon(HandSystem.HandSlot.Right, rightItemIcon);
+                wieldRestorePending = false;
+            }
+            return;
+        }
+        wieldRestorePending = true;
+        var icon = wielded.Definition.ItemIcon;
+        if (leftItemIcon != null) { leftItemIcon.sprite = icon; leftItemIcon.enabled = true; }
+        if (rightItemIcon != null) { rightItemIcon.sprite = icon; rightItemIcon.enabled = true; }
+    }
+
+    void RestoreItemIcon(HandSystem.HandSlot hand, Image icon)
+    {
+        if (icon == null) return;
+        var held = handSystem != null ? handSystem.HeldItem(hand) : null;
+        icon.sprite = held != null && held.Definition != null ? held.Definition.ItemIcon : null;
+        icon.enabled = icon.sprite != null;
     }
 
     void DisplayOccupied(HandSystem.HandSlot hand, bool reserved) { ApplyStatus(hand); }

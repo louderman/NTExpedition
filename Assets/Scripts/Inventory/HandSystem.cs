@@ -42,6 +42,25 @@ public class HandSystem : MonoBehaviour
     public bool IsTwoHandWielded(ItemComponent item) => hasWieldReservation && item != null && wieldedItem == item;
     public HandSlot OtherHand(HandSlot hand) => hand == HandSlot.Left ? HandSlot.Right : HandSlot.Left;
 
+    /// <summary>
+    /// Whether this item can be gripped with both hands. Kanban t_e3f9cbfe makes this ONE rule for every
+    /// item type: <see cref="ItemDefinition.TwoHanded"/>. A gun used to be special-cased through
+    /// <c>RangedWeapon.SupportsTwoHandedUse</c>, which meant a melee item (the baseball bat) could never be
+    /// wielded even though Frontier's bat carries a plain Wieldable component. Both the wield key, the HUD
+    /// "Wielding &lt;item&gt;" labels and the shotgun's fire gate read this, so they can never disagree.
+    /// </summary>
+    public bool IsTwoHandWieldable(ItemComponent item)
+    {
+        if (item == null || item.Definition == null) return false;
+        return item.Definition.TwoHanded;
+    }
+
+    /// <summary>
+    /// The item currently gripped two-handed, whichever hand owns it. Null when nothing is wielded. The HUD
+    /// reads this so BOTH status bars can show the same wielding line at the same time.
+    /// </summary>
+    public ItemComponent TwoHandWieldedItem => hasWieldReservation ? wieldedItem : null;
+
     // ------------------------------------------------- drag reservation (world-fixture drags only)
     public bool HasDragReservation => hasDragReservation;
     public HandSlot DragReservedHand => dragReservedHand;
@@ -124,17 +143,44 @@ public class HandSystem : MonoBehaviour
         return true;
     }
 
-    public bool TryWieldActiveItem(ItemComponent item)
+    /// <summary>
+    /// Grips the active item with both hands. Returns true on success, or when it was already wielded.
+    /// Its refusal reason is recorded in <see cref="LastWieldRefusal"/>, so a caller that only wants the
+    /// boolean still leaves the same diagnostic the reasoned overload returns.
+    /// </summary>
+    public bool TryWieldActiveItem(ItemComponent item) =>
+        TryWieldActiveItemWithReason(item) == WieldRefusal.None;
+
+    /// <summary>
+    /// Why a wield request was refused, for feedback. <see cref="WieldRefusal.None"/> means it succeeded (or
+    /// nothing was asked). The distinct cases matter because a player who presses the wield key with an
+    /// occupied offhand has to be told the offhand is the problem, not that the item cannot be wielded at all.
+    /// </summary>
+    public enum WieldRefusal { None, NoItem, NotWieldable, OffhandBusy }
+
+    public WieldRefusal LastWieldRefusal { get; private set; }
+
+    /// <summary>The same attempt as <see cref="TryWieldActiveItem"/> but reporting the refusal reason.</summary>
+    public WieldRefusal TryWieldActiveItemWithReason(ItemComponent item)
     {
-        if (item == null || item != HeldItem(CurrentHandSlot)) return false;
-        if (IsTwoHandWielded(item)) return true;
-        var offhand = OtherHand(CurrentHandSlot);
-        if (hasWieldReservation || HeldItem(offhand) != null || IsDragHandReserved(offhand)) return false;
+        WieldRefusal refusal = WieldRefusal.None;
+        if (item == null || item != HeldItem(CurrentHandSlot)) refusal = WieldRefusal.NoItem;
+        else if (!IsTwoHandWieldable(item)) refusal = WieldRefusal.NotWieldable;
+        else if (IsTwoHandWielded(item)) refusal = WieldRefusal.None;
+        else
+        {
+            var offhand = OtherHand(CurrentHandSlot);
+            if (hasWieldReservation || HeldItem(offhand) != null || IsDragHandReserved(offhand))
+                refusal = WieldRefusal.OffhandBusy;
+        }
+        LastWieldRefusal = refusal;
+        if (refusal != WieldRefusal.None) return refusal;
+        if (IsTwoHandWielded(item)) return WieldRefusal.None;
         wieldedItem = item;
-        reservedHand = offhand;
+        reservedHand = OtherHand(CurrentHandSlot);
         hasWieldReservation = true;
         WieldChanged?.Invoke(item, true);
-        return true;
+        return WieldRefusal.None;
     }
 
     public bool TryUnwield(ItemComponent item)
@@ -242,6 +288,60 @@ public class HandSystem : MonoBehaviour
 
         return true;
     }
+    // Reload (R) / unload (G) for a chamber-fed gun. Upstream: InteractUsingEvent inserts a whitelisted
+    // cartridge (refused at BallisticAmmoProvider capacity), and the "Cycle" verb ejects a live round.
+    public bool TryOperateShotgun()
+    {
+        if (Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) return false;
+        var active = HeldItem(CurrentHandSlot);
+        var otherHand = CurrentHandSlot == HandSlot.Left ? HandSlot.Right : HandSlot.Left;
+        var other = HeldItem(otherHand);
+        var gun = active != null ? active.GetComponent<ShotgunAmmo>() : null;
+        var shellItem = other;
+        var shellHand = otherHand;
+        if (gun == null)
+        {
+            gun = other != null ? other.GetComponent<ShotgunAmmo>() : null;
+            shellItem = active;
+            shellHand = CurrentHandSlot;
+        }
+        if (gun == null) return false;
+        var shell = shellItem != null ? shellItem.GetComponent<ShotgunShell>() : null;
+        if (shell != null)
+        {
+            if (!gun.TryInsert(shell, transform.position)) return true; // full or spent: no silent swap
+            // The cartridge is consumed into BallisticAmmoProvider state, exactly like upstream
+            // (Containers.Insert moves the entity out of the user's hand and into the gun). It must be
+            // destroyed, NOT just reparented-and-deactivated: ReleaseActiveItem re-activates the gun's whole
+            // child hierarchy when the gun is dropped, which would resurrect the consumed shell as a live,
+            // pickable duplicate that ammo.Shells also still counts.
+            SetHeldItem(shellHand, null);
+            Destroy(shellItem.gameObject);
+            ClearWieldIfNotActive(gun);
+            return true;
+        }
+        // No cartridge in the off hand. Upstream's Cycle verb is a SEPARATE, explicitly-bound action that
+        // ejects a live round; it is not reload. Refuse quietly instead of dumping the player's ammo.
+        return false;
+    }
+
+    void ClearWieldIfNotActive(ShotgunAmmo gun)
+    {
+        var held = HeldItem(CurrentHandSlot);
+        if (held != null && held.GetComponent<ShotgunAmmo>() != gun) TryUnwield(held);
+    }
+
+    // G: eject every loaded cartridge back onto the floor as live shells.
+    public bool TryUnloadShotgun()
+    {
+        if (Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) return false;
+        var gun = HeldItem(CurrentHandSlot)?.GetComponent<ShotgunAmmo>();
+        if (gun == null) gun = HeldItem(OtherHand(CurrentHandSlot))?.GetComponent<ShotgunAmmo>();
+        if (gun == null) return false;
+        gun.Unload(transform.position);
+        return true;
+    }
+
     void SetHeldItem(HandSlot hand, ItemComponent item)
     {
         if (hand == HandSlot.Left) leftItem = item; else rightItem = item;

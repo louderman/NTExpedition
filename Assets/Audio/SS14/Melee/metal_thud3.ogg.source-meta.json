@@ -1,0 +1,14 @@
+{
+  "file": "metal_thud3.ogg",
+  "license": "CC-BY-SA-3.0",
+  "copyright": "CM-SS13 at 84dc482572649ae7c2264c71ea1fe9fd169e4774",
+  "source": "https://github.com/cmss13-devs/cmss13",
+  "importedFrom": {
+    "repository": "https://github.com/new-frontiers-14/frontier-station-14",
+    "revision": "fc74013522ef2ee1c5049c986748c9f0866fb4c3",
+    "path": "Resources/Audio/Effects/metal_thud3.ogg"
+  },
+  "sha256": "b854b96d9b8932b80998edf150e194fb6fc6b0d1cec14f23b29331e91bb44b33",
+  "changes": "None; byte-identical to the upstream file.",
+  "metadataOrigin": "NTExpedition project record; not an upstream metadata file. License taken from the upstream per-file attributions.yml entry that covers this file."
+}

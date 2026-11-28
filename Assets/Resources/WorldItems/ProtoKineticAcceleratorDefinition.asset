@@ -25,3 +25,10 @@ MonoBehaviour:
   meleeSwingDuration: 0.24
   meleeKnockback: 0.8
   meleeSpriteAngle: 90
+  meleeSwingSound: {fileID: 0}
+  meleeHitSounds: []
+  isBag: 0
+  bagCapacity: {x: 4, y: 3}
+  twoHanded: 1
+  shortName: PKA
+  wieldedDamageBonus: 0

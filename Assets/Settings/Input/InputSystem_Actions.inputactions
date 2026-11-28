@@ -42,7 +42,7 @@
                     "id": "6c2ab1b8-8984-453a-af3d-a3c78ae1679a",
                     "expectedControlType": "",
                     "processors": "",
-                    "interactions": "Tap,SlowTap",
+                    "interactions": "Tap,SlowTap(duration=0.25)",
                     "initialStateCheck": false,
                     "priority": 0
                 },
@@ -157,6 +157,26 @@
                     "priority": 0
                 },
                 {
+                    "name": "PlayerReload",
+                    "type": "Button",
+                    "id": "c1f0d3a4-6e29-4b17-9a55-2d7be04f1138",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "Press",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "PlayerUnload",
+                    "type": "Button",
+                    "id": "d4b28e17-9f3c-49a0-b6e1-7a05c26e9b24",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "Press",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
                     "name": "DragGrab",
                     "type": "Button",
                     "id": "b468d547db554cd4b1b3fad942f3d0a4",
@@ -186,6 +206,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "PowerupAttack",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "f7c1a4de-2b63-4a90-8e17-5c0d93b1a6e2",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PlayerReload",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a8d36f92-7c50-4b12-9d84-6e21f0c3b75a",
+                    "path": "<Keyboard>/g",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PlayerUnload",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
