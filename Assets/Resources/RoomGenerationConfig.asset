@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RoomGenerationConfig
   rooms:
   - sceneName: DebugArena
-    enabled: 1
+    enabled: 0
     baseEnemyCount: 2
     enemiesAddedPerDifficulty: 1
     maximumEnemyCount: 8

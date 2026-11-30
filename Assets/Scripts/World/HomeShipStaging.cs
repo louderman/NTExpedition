@@ -51,6 +51,14 @@ public class HomeShipStaging : MonoBehaviour
     /// <summary>World centre of the wall tile that was opened, so the harness can walk back in through it.</summary>
     public Vector3 LastOpeningWorld { get; private set; }
 
+    /// <summary>How many times the static scene load hook has entered this instance (kanban t_d4219996: a
+    /// duplicated subscription shows up here immediately).</summary>
+    public int SceneLoadCallbacks { get; private set; }
+    /// <summary>Hub entries handled by this instance; 2+ in one session means the hook ran twice per load.</summary>
+    public int HubEntries { get; private set; }
+    /// <summary>Map arrivals handled by this instance.</summary>
+    public int MapEntries { get; private set; }
+
     Transform shipRoot;
     Transform cargoAnchor;
     bool lifted;
@@ -65,18 +73,64 @@ public class HomeShipStaging : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Init()
     {
-        if (Instance != null) return;
+        // Lifecycle (kanban t_d4219996). This project runs with Enter Play Mode Options -> DisableDomainReload, so
+        // statics - including the STATIC SceneManager.sceneLoaded delegate list - survive leaving Play mode while
+        // the objects they point at do not. A second press of Play therefore found the previous session's destroyed
+        // handler still in the list, IN FRONT of the fresh one: the hub load invoked the dead handler first, it
+        // threw MissingReferenceException in CollectShipObjects, and a MulticastDelegate.Invoke stops at the first
+        // exception - so Lift() never ran and the map arrived with no ship.
+        //
+        // Removal here is by delegate identity, using the exact handler this class subscribed with, so it works
+        // even though the component it points at is already destroyed. It also clears any such entry left behind
+        // by an editor that was still running the pre-fix code (OnSceneLoaded's guard is the same net for an entry
+        // this field never saw). Play-mode settings are untouched: reloads stay exactly as Dan has them.
+        if (Instance != null) return;         // a live instance of this session keeps its own subscription
+        DropStaleSubscription();              // only reached when there is no live instance
         var go = new GameObject("[HomeShipStaging]");
         DontDestroyOnLoad(go);
         Instance = go.AddComponent<HomeShipStaging>();
-        SceneManager.sceneLoaded += Instance.OnSceneLoaded;
+        subscribedHandler = Instance.OnSceneLoaded;
+        SceneManager.sceneLoaded += subscribedHandler;
         Debug.Log(LogTag + " traveller online (persistent HomeShip, off-map staging per exploration map)");
+    }
+
+    // The exact delegate this class subscribed with. Holding it lets teardown (and a later session's Init) remove
+    // the subscription by identity, which a destroyed instance can still match.
+    static UnityEngine.Events.UnityAction<Scene, LoadSceneMode> subscribedHandler;
+
+    /// <summary>Removes this class's sceneLoaded subscription if one is still registered, e.g. from a session that
+    /// ended without a teardown, and forgets it.</summary>
+    static void DropStaleSubscription()
+    {
+        if (subscribedHandler == null) return;
+        SceneManager.sceneLoaded -= subscribedHandler;
+        subscribedHandler = null;
+        Debug.Log(LogTag + " lifecycle: cleared the sceneLoaded subscription left by the previous session");
+    }
+
+    // Teardown: leaving Play mode destroys this component (and, in a build, quitting destroys it); the static
+    // sceneLoaded event must not keep pointing at it afterwards.
+    void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        if (subscribedHandler != null && ReferenceEquals(subscribedHandler.Target, this))
+        {
+            SceneManager.sceneLoaded -= subscribedHandler;
+            subscribedHandler = null;
+        }
+        if (Instance == this) Instance = null;
     }
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (scene.name == HubScene) EnterHub(scene);
-        else if (IsExplorationMap(scene.name)) EnterMap(scene);
+        // Belt and braces for the same lifecycle hazard: if this component has already been destroyed (an entry
+        // left in the static event that the field above never saw - e.g. subscribed by the pre-fix code in an
+        // editor that is still running it), doing nothing is correct. Returning is what keeps a stale entry from
+        // aborting the rest of the delegate list, which is how the hub lift used to be lost.
+        if (this == null) return;
+        SceneLoadCallbacks++;
+        if (scene.name == HubScene) { HubEntries++; EnterHub(scene); }
+        else if (IsExplorationMap(scene.name)) { MapEntries++; EnterMap(scene); }
     }
 
     static bool IsExplorationMap(string name)
