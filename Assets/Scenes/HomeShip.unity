@@ -26082,6 +26082,8 @@ MonoBehaviour:
   apertureHalfWidth: 0.8
   closeDelay: 0.5
   passageAlongLocalY: 1
+  gateThickness: 0.3
+  releaseGateWhileOpening: 1
   sensors: []
   logTransitions: 1
   closedCollider: {fileID: 673922295}
@@ -33586,6 +33588,22 @@ PrefabInstance:
     - target: {fileID: 1240, guid: 40ea101f71e547be9cf16abe15fb056b, type: 3}
       propertyPath: m_IsActive
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1263, guid: 40ea101f71e547be9cf16abe15fb056b, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292667112
+      objectReference: {fileID: 0}
+    - target: {fileID: 1283, guid: 40ea101f71e547be9cf16abe15fb056b, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292667112
+      objectReference: {fileID: 0}
+    - target: {fileID: 1303, guid: 40ea101f71e547be9cf16abe15fb056b, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4292667112
+      objectReference: {fileID: 0}
+    - target: {fileID: 1313, guid: 40ea101f71e547be9cf16abe15fb056b, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4291082413
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -75144,6 +75162,8 @@ MonoBehaviour:
   apertureHalfWidth: 0.8
   closeDelay: 0.5
   passageAlongLocalY: 1
+  gateThickness: 0.3
+  releaseGateWhileOpening: 1
   sensors: []
   logTransitions: 1
   closedCollider: {fileID: 2035148890}
