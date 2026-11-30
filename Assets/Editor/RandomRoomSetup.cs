@@ -25,7 +25,7 @@ public static class RandomRoomSetup
         "Assets/Scenes/LargeExploreArena.unity",
         "Assets/Scenes/LargeBattleArena.unity",
         "Assets/Scenes/ForkCombatRoom.unity",
-        "Assets/Scenes/GauntletCombatRoom.unity",
+        "Assets/Scenes/MediumExploreRoom.unity",
         "Assets/Scenes/OpenCombatRoom.unity"
     };
 

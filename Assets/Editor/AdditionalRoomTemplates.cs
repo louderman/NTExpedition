@@ -34,7 +34,7 @@ public static class AdditionalRoomTemplates
             new(-0.65f, -0.55f), new(0f, -0.65f), new(0.65f, -0.55f)),
         new(
             "Assets/Scenes/LargeExploreArena.unity",
-            "Assets/Scenes/GauntletCombatRoom.unity",
+            "Assets/Scenes/MediumExploreRoom.unity",
             new(-0.85f, -0.2f), new(-0.65f, 0.2f), new(-0.4f, -0.2f),
             new(-0.15f, 0.2f), new(0.15f, -0.2f), new(0.4f, 0.2f),
             new(0.65f, -0.2f), new(0.85f, 0.2f)),
@@ -83,7 +83,7 @@ public static class AdditionalRoomTemplates
         if (!string.IsNullOrEmpty(originalScenePath))
             EditorSceneManager.OpenScene(originalScenePath, OpenSceneMode.Single);
 
-        Debug.Log("ROOM_TEMPLATES_PASS ForkCombatRoom, GauntletCombatRoom, and OpenCombatRoom are playable and registered.");
+        Debug.Log("ROOM_TEMPLATES_PASS ForkCombatRoom, MediumExploreRoom, and OpenCombatRoom are playable and registered.");
     }
 
     [MenuItem("Tools/Wreckbound/Verify Room Templates")]
@@ -140,6 +140,10 @@ public static class AdditionalRoomTemplates
             {
                 VerifyForkManualEnemies(scene, failures);
                 VerifyForkNavigation(scene, spawnRoot, failures);
+            }
+            else if (sceneName == "MediumExploreRoom")
+            {
+                VerifyMediumExploreLoot(scene, failures);
             }
 
             var serialized = new SerializedObject(generator);
@@ -212,6 +216,37 @@ public static class AdditionalRoomTemplates
     static bool HasSceneComponent<T>(Scene scene) where T : Component =>
         UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include)
             .Any(item => item.gameObject.scene == scene);
+
+    static void VerifyMediumExploreLoot(Scene scene, System.Text.StringBuilder failures)
+    {
+        const string layoutPath = "Assets/Resources/Loot/LootLayout_MediumExploreRoom.asset";
+        LootLayout layout = AssetDatabase.LoadAssetAtPath<LootLayout>(layoutPath);
+        if (layout == null)
+        {
+            failures.AppendLine("MediumExploreRoom: loot layout is missing");
+            return;
+        }
+        if (layout.SceneName != scene.name)
+            failures.AppendLine($"MediumExploreRoom: loot layout targets '{layout.SceneName}'");
+        if (layout.DefaultPool == null)
+            failures.AppendLine("MediumExploreRoom: loot layout has no default pool");
+        if (layout.Points.Length == 0)
+            failures.AppendLine("MediumExploreRoom: loot layout has no floor points");
+
+        var floor = GridPathfinder.FindSceneFloor(scene);
+        if (floor == null)
+        {
+            failures.AppendLine("MediumExploreRoom: floor tilemap is missing");
+            return;
+        }
+        for (int i = 0; i < layout.Points.Length; i++)
+        {
+            var point = layout.Points[i];
+            var cell = floor.WorldToCell(point.position);
+            if (!floor.HasTile(cell))
+                failures.AppendLine($"MediumExploreRoom: loot point {i} '{point.note}' is not on a floor tile");
+        }
+    }
 
     static void VerifyForkManualEnemies(Scene scene, System.Text.StringBuilder failures)
     {

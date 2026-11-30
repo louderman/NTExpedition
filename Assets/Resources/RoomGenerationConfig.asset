@@ -33,7 +33,7 @@ MonoBehaviour:
     baseEnemyCount: 3
     enemiesAddedPerDifficulty: 1
     maximumEnemyCount: 7
-  - sceneName: GauntletCombatRoom
+  - sceneName: MediumExploreRoom
     enabled: 1
     baseEnemyCount: 5
     enemiesAddedPerDifficulty: 1
