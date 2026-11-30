@@ -64,7 +64,15 @@ public static class LootSpawner
         bool fromCli;
         Seed = SeedFromCommandLine(out fromCli);
         Debug.Log(LogTag + " spawner online; seed " + Seed + (fromCli ? " (from " + SeedFlag + ")" : " (clock-derived)"));
+        // With Enter Play Mode Options disabling domain reload, static event subscriptions survive
+        // between play sessions. Remove our previous handler first so one scene load stays one loot roll.
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
+        LastScene = null;
+        LastRollSummary = null;
+        LastSpawnedItems = 0;
+        lastReport.Clear();
+        lastCategoryCounts.Clear();
     }
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -124,6 +132,14 @@ public static class LootSpawner
             var origin = floor.GetCellCenterWorld(cell);
             var rolled = new List<string>();
             var placement = new Placement(floor, wall, reach, ship, point.Label);
+
+            float spawnChance = point.SpawnChance;
+            if (spawnChance <= 0f || (spawnChance < 1f && rng.NextDouble() >= spawnChance))
+            {
+                lastReport.Add("point " + point.Label + " cell(" + cell.x + "," + cell.y + ") world" + Fmt(origin) +
+                               " chance=" + Mathf.RoundToInt(spawnChance * 100f) + "% -> no spawn");
+                continue;
+            }
 
             var guaranteed = point.GuaranteedCategories;
             for (int g = 0; g < guaranteed.Length; g++)
@@ -193,7 +209,8 @@ public static class LootSpawner
             var point = go.AddComponent<LootSpawnPoint>();
             point.Configure(string.IsNullOrEmpty(spec.note) ? go.name : spec.note,
                 spec.poolOverride != null ? spec.poolOverride : layout.DefaultPool,
-                spec.minRolls, spec.maxRolls, spec.guaranteedCoverage ? AllCategories : NoCategories);
+                spec.minRolls, spec.maxRolls, spec.spawnChance,
+                spec.guaranteedCoverage ? AllCategories : NoCategories);
             into.Add(point);
         }
     }
@@ -221,6 +238,7 @@ public static class LootSpawner
                     if (!floor.HasTile(c)) continue;                      // must be floor
                     if (wall != null && wall.HasTile(c)) continue;        // and not a wall tile on top of it
                     if (BlockedByShip(ship, floor.GetCellCenterWorld(c))) continue;
+                    if (!reach.ContainsKey(c)) continue;                  // and be connected to the playable map
                     anyThisRing = true;
                     int sq = dx * dx + dy * dy;
                     if (!found || sq < bestSq) { cell = c; bestSq = sq; found = true; }
@@ -265,7 +283,28 @@ public static class LootSpawner
     static Dictionary<Vector3Int, int> Reachable(Tilemap floor, Vector3Int start)
     {
         var dist = new Dictionary<Vector3Int, int>();
-        if (!floor.HasTile(start)) return dist;
+        if (!floor.HasTile(start))
+        {
+            // Fork starts the player aboard the attached ship, outside the combat map's tilemap.
+            // Seed the flood fill from the nearest map floor so loot can still validate its rooms.
+            bool found = false;
+            int best = int.MaxValue;
+            Vector3Int wanted = start;
+            var cells = floor.cellBounds.allPositionsWithin;
+            while (cells.MoveNext())
+            {
+                Vector3Int candidate = cells.Current;
+                if (!floor.HasTile(candidate)) continue;
+                int dx = candidate.x - wanted.x;
+                int dy = candidate.y - wanted.y;
+                int sq = dx * dx + dy * dy;
+                if (found && sq >= best) continue;
+                start = candidate;
+                best = sq;
+                found = true;
+            }
+            if (!found) return dist;
+        }
         dist[start] = 0;
         var queue = new Queue<Vector3Int>();
         queue.Enqueue(start);
@@ -292,7 +331,8 @@ public static class LootSpawner
 
     static void FindMaps(Scene scene, out Tilemap wall, out Tilemap floor)
     {
-        wall = null; floor = null;
+        wall = null;
+        floor = GridPathfinder.FindSceneFloor(scene);
         var roots = scene.GetRootGameObjects();
         for (int i = 0; i < roots.Length; i++)
         {
@@ -301,8 +341,11 @@ public static class LootSpawner
             for (int j = 0; j < maps.Length; j++)
             {
                 if (maps[j] == null) continue;
+                // An authored attachable ship carries its own child tilemaps, including one also named
+                // "floor". Loot belongs to the combat map, so never let the ship's deck replace the
+                // scene's navigation floor simply because its root was enumerated later.
+                if (maps[j].GetComponentInParent<AttachableHomeShip>(true) != null) continue;
                 if (maps[j].name == "wall" && maps[j].GetComponent<TilemapCollider2D>() != null) wall = maps[j];
-                else if (maps[j].name == "floor") floor = maps[j];
             }
         }
     }

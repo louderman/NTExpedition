@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Tilemaps;
 
 public class CombatRoomGenerator : MonoBehaviour
 {
@@ -10,6 +11,7 @@ public class CombatRoomGenerator : MonoBehaviour
     [SerializeField] private Transform spawnedEnemyParent;
     [Tooltip("An entry is chosen at random for every spawn. Duplicate a prefab in this list to give it more weight.")]
     [SerializeField] private List<GameObject> enemyPrefabs = new();
+    private Tilemap navigationFloor;
 
     public void Configure(RoomGenerationConfig roomConfig, GameObject targetPlayer,
         Transform pointRoot, Transform enemyParent, IEnumerable<GameObject> prefabs)
@@ -31,6 +33,10 @@ public class CombatRoomGenerator : MonoBehaviour
             Debug.LogError("Combat room generator is missing its player, spawn-point root, or enemy prefabs.", this);
             return;
         }
+
+        navigationFloor = GridPathfinder.FindSceneFloor(gameObject.scene);
+        if (navigationFloor == null)
+            Debug.LogError("Combat room generator could not find this scene's Floor tilemap; enemies cannot pathfind.", this);
 
         string sceneName = SceneManager.GetActiveScene().name;
         int enemyCount;
@@ -71,7 +77,11 @@ public class CombatRoomGenerator : MonoBehaviour
             Transform point = availablePoints[i].transform;
             GameObject enemy = Instantiate(prefab, point.position, point.rotation, spawnedEnemyParent);
             MobMovement movement = enemy.GetComponent<MobMovement>();
-            if (movement != null) movement.SetTarget(player);
+            if (movement != null)
+            {
+                movement.SetNavigationFloor(navigationFloor);
+                movement.SetTarget(player);
+            }
             else Debug.LogWarning($"Spawned enemy {enemy.name} has no MobMovement component.", enemy);
         }
     }

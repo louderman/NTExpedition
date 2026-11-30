@@ -23,11 +23,14 @@ public static class RandomRoomSetup
     {
         "Assets/Scenes/DebugArena.unity",
         "Assets/Scenes/LargeExploreArena.unity",
-        "Assets/Scenes/LargeBattleArena.unity"
+        "Assets/Scenes/LargeBattleArena.unity",
+        "Assets/Scenes/ForkCombatRoom.unity",
+        "Assets/Scenes/GauntletCombatRoom.unity",
+        "Assets/Scenes/OpenCombatRoom.unity"
     };
 
-    static readonly int[] RoomBaseEnemyCounts = { 2, 4, 8 };
-    static readonly int[] RoomMaximumEnemyCounts = { 8, 11, 14 };
+    static readonly int[] RoomBaseEnemyCounts = { 2, 4, 8, 3, 5, 7 };
+    static readonly int[] RoomMaximumEnemyCounts = { 8, 11, 14, 7, 10, 13 };
 
     static readonly Vector3[] DebugArenaPoints =
     {
@@ -60,26 +63,46 @@ public static class RandomRoomSetup
     static RoomGenerationConfig LoadOrCreateConfig()
     {
         RoomGenerationConfig config = AssetDatabase.LoadAssetAtPath<RoomGenerationConfig>(ConfigPath);
-        if (config != null) return config;
+        bool created = config == null;
+        if (created)
+        {
+            config = ScriptableObject.CreateInstance<RoomGenerationConfig>();
+            AssetDatabase.CreateAsset(config, ConfigPath);
+        }
 
-        config = ScriptableObject.CreateInstance<RoomGenerationConfig>();
-        AssetDatabase.CreateAsset(config, ConfigPath);
         var serialized = new SerializedObject(config);
         SerializedProperty rooms = serialized.FindProperty("rooms");
-        rooms.arraySize = RoomScenePaths.Length;
         for (int i = 0; i < RoomScenePaths.Length; i++)
         {
-            SerializedProperty room = rooms.GetArrayElementAtIndex(i);
-            room.FindPropertyRelative("sceneName").stringValue = System.IO.Path.GetFileNameWithoutExtension(RoomScenePaths[i]);
+            string sceneName = System.IO.Path.GetFileNameWithoutExtension(RoomScenePaths[i]);
+            SerializedProperty room = null;
+            for (int roomIndex = 0; roomIndex < rooms.arraySize; roomIndex++)
+            {
+                SerializedProperty candidate = rooms.GetArrayElementAtIndex(roomIndex);
+                if (candidate.FindPropertyRelative("sceneName").stringValue == sceneName)
+                {
+                    room = candidate;
+                    break;
+                }
+            }
+
+            // Existing entries are player-authored tuning and must not be overwritten on reruns.
+            if (room != null) continue;
+            rooms.InsertArrayElementAtIndex(rooms.arraySize);
+            room = rooms.GetArrayElementAtIndex(rooms.arraySize - 1);
+            room.FindPropertyRelative("sceneName").stringValue = sceneName;
             room.FindPropertyRelative("enabled").boolValue = true;
             room.FindPropertyRelative("baseEnemyCount").intValue = RoomBaseEnemyCounts[i];
             room.FindPropertyRelative("enemiesAddedPerDifficulty").intValue = 1;
             room.FindPropertyRelative("maximumEnemyCount").intValue = RoomMaximumEnemyCounts[i];
         }
-        serialized.FindProperty("avoidImmediateRepeat").boolValue = true;
-        serialized.FindProperty("baseEnemyCount").intValue = 2;
-        serialized.FindProperty("enemiesAddedPerVisitedRoom").intValue = 1;
-        serialized.FindProperty("maximumEnemyCount").intValue = 8;
+        if (created)
+        {
+            serialized.FindProperty("avoidImmediateRepeat").boolValue = true;
+            serialized.FindProperty("baseEnemyCount").intValue = 2;
+            serialized.FindProperty("enemiesAddedPerVisitedRoom").intValue = 1;
+            serialized.FindProperty("maximumEnemyCount").intValue = 8;
+        }
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(config);
         return config;

@@ -73,13 +73,6 @@ public class ScenePortal : MonoBehaviour
     /// </summary>
     public string PickDestination()
     {
-        // Early extraction (kanban t_000de8ee): the ship's console rides the persistent ship onto every
-        // expedition map. Out there it is the Frontier-style "return to base" FTL action - it flies the ship (and
-        // everything aboard) straight back to the HomeShip hub, usable at any time, before any map objective or
-        // the map's own return zone. Only the hub console rolls the next expedition, so the loop is
-        // hub -> map -> console return -> hub -> next map. Map-authored return zones are not aboard and keep
-        // their fixed destination.
-        if (IsShipConsoleAwayFromHub) return HomeShipStaging.HubSceneName;
         if (randomDestinations != null && randomDestinations.Length > 0)
             return randomDestinations[UnityEngine.Random.Range(0, randomDestinations.Length)];
         return destinationScene;
@@ -87,7 +80,8 @@ public class ScenePortal : MonoBehaviour
 
     /// <summary>True for the persistent ship's console while the ship is staged on an expedition map.</summary>
     public bool IsShipConsoleAwayFromHub =>
-        HomeShipStaging.IsAboardShip(transform) && SceneManager.GetActiveScene().name != HomeShipStaging.HubSceneName;
+        (HomeShipStaging.IsAboardShip(transform) || GetComponentInParent<AttachableHomeShip>(true) != null) &&
+        SceneManager.GetActiveScene().name != HomeShipStaging.HubSceneName;
 
     public void Travel()
     {
@@ -95,9 +89,9 @@ public class ScenePortal : MonoBehaviour
         string sceneToLoad = PickDestination();
         RoomGenerationConfig.RoomOption selectedRoom = null;
 
-        // The persistent ship console must return to the hub while away. Random room selection
-        // only applies when launching an expedition from the hub.
-        if (randomRoomConfig != null && !IsShipConsoleAwayFromHub)
+        // A ship console launches a fresh expedition from every scene. Fixed map-authored return
+        // zones have no randomRoomConfig, so they continue to use destinationScene unchanged.
+        if (randomRoomConfig != null)
         {
             List<RoomGenerationConfig.RoomOption> candidates =
                 randomRoomConfig.GetSelectableRooms(RoomRunState.LastRoomScene);
@@ -124,8 +118,7 @@ public class ScenePortal : MonoBehaviour
             RoomRunState.PrepareRoom(sceneToLoad, enemyCount);
         }
 
-        Debug.Log($"ScenePortal {name}: travelling to {sceneToLoad}" +
-                  (IsShipConsoleAwayFromHub ? $" (early return from '{SceneManager.GetActiveScene().name}' via ship console)" : ""), this);
+        Debug.Log($"ScenePortal {name}: travelling to {sceneToLoad}", this);
         travelling = true;
         Time.timeScale = 1f;
         // Dan's rule: held + stowed items travel with the player; snapshot the loadout while this scene is alive.

@@ -21,6 +21,9 @@ public class LootSpawnPoint : MonoBehaviour
     [SerializeField] private int minRolls = 1;
     [SerializeField] private int maxRolls = 2;
 
+    [Tooltip("Chance that this point activates when the scene loads. 1 = always, 0.5 = 50%, 0 = never.")]
+    [Range(0f, 1f)] [SerializeField] private float spawnChance = 1f;
+
     [Tooltip("Coverage guarantees: one item of each listed family always spawns here ON TOP of the random rolls. " +
              "Only the demonstration point uses this, so all four families are provably obtainable while the rest " +
              "of the map stays a genuine random roll.")]
@@ -30,14 +33,17 @@ public class LootSpawnPoint : MonoBehaviour
     public LootPool Pool => pool;
     public int MinRolls => minRolls;
     public int MaxRolls => maxRolls;
+    public float SpawnChance => Mathf.Clamp01(spawnChance);
     public LootCategory[] GuaranteedCategories => guaranteedCategories ?? Array.Empty<LootCategory>();
 
-    public void Configure(string label, LootPool pool, int minRolls, int maxRolls, LootCategory[] guaranteed)
+    public void Configure(string label, LootPool pool, int minRolls, int maxRolls, float spawnChance,
+                          LootCategory[] guaranteed)
     {
         this.label = label;
         this.pool = pool;
         this.minRolls = Mathf.Max(0, minRolls);
         this.maxRolls = Mathf.Max(this.minRolls, maxRolls);
+        this.spawnChance = Mathf.Clamp01(spawnChance);
         this.guaranteedCategories = guaranteed ?? Array.Empty<LootCategory>();
     }
 }
