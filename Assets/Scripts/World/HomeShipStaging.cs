@@ -388,6 +388,86 @@ public class HomeShipStaging : MonoBehaviour
         if (overlaps > 0)
             Debug.LogError(LogTag + " '" + scene.name + "': the ship footprint still overlaps " + overlaps +
                            " authored tile(s) - the staging spot is not clear");
+
+        // ------------------------------------------------------------------------------------------------
+        // D1 (kanban t_71c15c67): land the arriving player AT the shuttle.
+        //
+        // Every exploration scene authors the same Player object at (4.14, -0.09) - the hub's bridge position -
+        // and nothing in the travel path ever moved it, so an expedition put the player wherever that coordinate
+        // happened to fall on the map (the middle of a large map, in Dan's playtest). The staging code above is
+        // the only thing that knows where the ship docked, so the arrival point is derived from its doorway: the
+        // player is put down on the map side of the shuttle's own doors and walks in from there.
+        // ------------------------------------------------------------------------------------------------
+        Vector3 gapCentre = wall.GetCellCenterWorld(best.gap);
+        BoardingPoint = gapCentre;
+        BoardingInward = -(Vector3)best.outward;
+        HasBoardingPoint = true;
+
+        if (player == null)
+        {
+            HasArrivalSpawn = false;
+            Debug.LogError(LogTag + " '" + scene.name + "': no player to place at the shuttle");
+        }
+        else
+        {
+            Vector3 spawn = FindArrivalSpawn(gapCentre, BoardingInward, floor);
+            Vector3 before = player.transform.position;
+            PlacePlayer(player, spawn);
+            ArrivalSpawn = spawn;
+            HasArrivalSpawn = true;
+            Debug.Log(LogTag + " ARRIVAL '" + scene.name + "': player " + before.ToString("0.##") + " -> " +
+                      spawn.ToString("0.##") + " (moved " + Vector3.Distance(before, spawn).ToString("0.##") +
+                      " u) to the docked shuttle's doorway at " + gapCentre.ToString("0.##") + ", into the map " +
+                      BoardingInward.ToString("0.##"));
+        }
+    }
+
+    /// <summary>
+    /// The point the arriving player is put down on: right outside the docked shuttle's own doors, on the map side,
+    /// on a real floor cell, clear of every solid collider. Falls back through a short ladder of offsets so a
+    /// crowded doorway still yields a legal landing spot.
+    /// </summary>
+    Vector3 FindArrivalSpawn(Vector3 gapCentre, Vector3 inward, Tilemap floor)
+    {
+        // Prefer the ship's own doorway: the middle docking port on the hull that faces the map.
+        Vector3 anchor = gapCentre;
+        if (dockingDoors.Count > 0)
+        {
+            var middle = dockingDoors[dockingDoors.Count / 2];
+            if (middle != null) anchor = middle.transform.position;
+        }
+
+        float[] offsets = { 1.45f, 1.9f, 2.4f, 3.0f, 3.7f, 4.5f, 1.1f };
+        bool anyFloor = false;
+        Vector3 firstLegalFloor = gapCentre;
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            Vector3 probe = anchor + inward * offsets[i];
+            var cell = floor.WorldToCell(probe);
+            if (!floor.HasTile(cell)) continue;
+            anyFloor = true;
+            Vector3 centre = floor.GetCellCenterWorld(cell);
+            if (Vector3.Distance(centre, anchor) > 6f) continue;
+            if (Physics2D.OverlapBoxAll(centre, new Vector2(0.52f, 0.9f), 0f).Length > 0) continue;
+            firstLegalFloor = centre;
+            return centre;
+        }
+        if (anyFloor) return firstLegalFloor;
+        Debug.LogError(LogTag + " arrival: no floor tile in front of the doorway; using the offset point anyway");
+        return anchor + inward * offsets[0];
+    }
+
+    /// <summary>Moves an already-instantiated player to a world point, body and transform together.</summary>
+    static void PlacePlayer(PlayerMovement player, Vector3 spawn)
+    {
+        var body = player.GetComponent<Rigidbody2D>();
+        player.transform.position = spawn;
+        if (body != null)
+        {
+            body.position = new Vector2(spawn.x, spawn.y);
+            body.linearVelocity = Vector2.zero;
+        }
+        Physics2D.SyncTransforms();
     }
 
     // --------------------------------------------------------------------------- marked docking bays
@@ -427,6 +507,22 @@ public class HomeShipStaging : MonoBehaviour
     public Sprite WhiteClosedSprite { get { return whiteClosed; } }
     /// <summary>The open state built from that same art: aperture cleared, the door's own frame ring kept.</summary>
     public Sprite WhiteOpenSprite { get { return whiteOpen; } }
+    /// <summary>World centre of the wall opening the ship docked at (kanban t_71c15c67).</summary>
+    public Vector3 BoardingPoint { get; private set; }
+    public bool HasBoardingPoint { get; private set; }
+    /// <summary>Unit direction leading from that opening into the map, away from the shuttle.</summary>
+    public Vector3 BoardingInward { get; private set; }
+    /// <summary>Where the travel system actually put the arriving player this trip.</summary>
+    public Vector3 ArrivalSpawn { get; private set; }
+    public bool HasArrivalSpawn { get; private set; }
+    public bool TryGetBoardingPoint(out Vector3 point) { point = BoardingPoint; return HasBoardingPoint; }
+
+    /// <summary>True when a world point lies on the docked shuttle's deck (its own cargo volume).</summary>
+    public bool ContainsPoint(Vector3 world)
+    {
+        return HasPersistentShip && cargoRect.Contains(shipRoot.InverseTransformPoint(world));
+    }
+
     public List<ProximityAirlock> StationDoors { get { return stationDoors; } }
     public List<ProximityAirlock> DockingDoors { get { return dockingDoors; } }
     readonly List<ProximityAirlock> stationDoors = new List<ProximityAirlock>();
@@ -650,6 +746,9 @@ public class HomeShipStaging : MonoBehaviour
             door.passageAlongLocalY = false;      // the passage runs through the wall, not up and down it
             door.logTransitions = true;
             CopyInteraction(door, reference);
+            // Awake ran before passageAlongLocalY was set, so shape the gate now: the station doorway then really
+            // is shut until the player walks up to it, instead of being pure art over an opened wall.
+            door.ConfigureGate();
             ApplyWhiteDoorStates(door, whiteClosed, whiteOpen);
             if (panel != null && whiteClosed != null) panel.sprite = whiteClosed;
             stationDoors.Add(door);
@@ -668,6 +767,9 @@ public class HomeShipStaging : MonoBehaviour
             door.passageAlongLocalY = false;
             door.logTransitions = true;
             CopyInteraction(door, reference);
+            // Same reason as the station doors: the port's own authored 1x1 collider is its gate, so shape it thin
+            // along the passage. Without this the port stays a solid tile and the shuttle can never be boarded.
+            door.ConfigureGate();
             Sprite own = door.panel != null ? door.panel.sprite : null;
             ApplyWhiteDoorStates(door, own != null ? own : whiteClosed, whiteOpen);
             if (door.panel != null && door.panel.sprite == null && door.closedSprite != null) door.panel.sprite = door.closedSprite;
@@ -936,6 +1038,10 @@ public class HomeShipStaging : MonoBehaviour
             if (cols[i] == null || !cols[i].enabled) continue;
             // Never switch off deck cargo: the crate and loose items are things the player interacts with.
             if (cols[i].GetComponentInParent<ItemComponent>() != null || cols[i].GetComponentInParent<StorageCrate>() != null) continue;
+            // A door is not a wall (kanban t_71c15c67): ProximityAirlock owns this collider as its gate and opens
+            // it for the player on approach. Switching it off here made every docked doorway permanently open -
+            // the wall the doors exist to seal was cut away, and the doors themselves became pure decoration.
+            if (cols[i].GetComponentInParent<ProximityAirlock>() != null) continue;
             var b = ToSpace(cols[i].bounds, shipRoot);
             if (b.max.x <= s.xMin || b.min.x >= s.xMax) continue;
             if (b.max.y <= s.yMin || b.min.y >= s.yMax) continue;

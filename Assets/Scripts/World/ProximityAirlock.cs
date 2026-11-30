@@ -69,6 +69,20 @@ public class ProximityAirlock : MonoBehaviour
     [Tooltip("True when the passage through this door runs along the GameObject's local Y (both interior airlocks).")]
     public bool passageAlongLocalY = true;
 
+    [Header("Doorway gate (kanban t_71c15c67)")]
+    [Tooltip("Thickness of the closed doorway along the passage axis, in world units. The authored collider is a " +
+             "whole 1x1 tile - exactly as tall as the player - so with openDistance = 1 tile the player is " +
+             "physically stopped at the very distance the door has to reach before it opens, and a closed door " +
+             "can never open. A thin gate keeps the doorway sealed and leaves room for the player to enter the " +
+             "open radius.")]
+    public float gateThickness = 0.30f;
+
+    [Tooltip("Clear the doorway the moment the door STARTS opening, instead of when the animation finishes. " +
+             "A gate that stays solid through the 0.3-0.5 s opening animation holds the player against a wall " +
+             "right where the jamb turns the corner, so walking at the door scuffs sideways along the gate and " +
+             "wedges on the wall beside it. A real airlock lets you through as it opens.")]
+    public bool releaseGateWhileOpening = true;
+
     [Header("Sensors (empty = auto-detect PlayerMovement)")]
     public Transform[] sensors = new Transform[0];
 
@@ -99,6 +113,82 @@ public class ProximityAirlock : MonoBehaviour
     private int _frameIndex;
     private float _frameTimer;
     private float _closeTimer;
+    private bool gateConfigured;
+
+    /// <summary>The distance actually used before the door opens. Never smaller than what the player's own body
+    /// can physically reach, so a closed door can always be opened by walking at it.</summary>
+    public float EffectiveOpenDistance { get; private set; } = 1f;
+
+    /// <summary>Half the player's body along the passage axis in every authored scene (collider 0.6 x 1.0).</summary>
+    const float PlayerHalfThroughPassage = 0.5f;
+
+    /// <summary>
+    /// Adopts the collider that already seals this doorway and makes it a thin gate, then works out an open radius
+    /// the player can physically reach.
+    ///
+    /// Root cause of "the doors don't work" (kanban t_71c15c67): the shuttle's docking ports and the hub's two
+    /// interior airlocks seal the doorway with their own authored 1x1 world-unit BoxCollider2D, while the player's
+    /// body is 0.6 x 1.0. Walking straight at such a door, the solver stops the player's centre 1.0 u from the door
+    /// centre - exactly `openDistance` - so the closed-door test never becomes true and the door is an unbreakable
+    /// wall. Thinning the gate along the passage axis (0.30 u) moves the contact distance to 0.65 u while leaving
+    /// Dan's one-tile open radius untouched, so the door now starts opening a third of a tile before the player can
+    /// touch it.
+    ///
+    /// Idempotent, because the runtime-built doors (station doorways, shuttle docking ports) get their passage axis
+    /// assigned AFTER AddComponent has already run Awake - those call it again once the axis is known.
+    /// </summary>
+    public void ConfigureGate()
+    {
+        if (gateThickness < 0.05f) gateThickness = 0.05f;
+
+        // The authored collider on this GameObject is the doorway seal - never add a second one beside it, or the
+        // original would keep blocking a doorway the door believes it has opened.
+        if (closedCollider == null) closedCollider = GetComponent<BoxCollider2D>();
+        if (closedCollider == null) closedCollider = GetComponent<Collider2D>();
+        if (closedCollider == null)
+        {
+            var created = gameObject.AddComponent<BoxCollider2D>();
+            created.offset = Vector2.zero;
+            created.size = new Vector2(1f, 1f);
+            created.isTrigger = false;
+            closedCollider = created;
+        }
+
+        var box = closedCollider as BoxCollider2D;
+        if (box != null)
+        {
+            // Full width across the doorway; thin only along the passage.
+            var size = box.size;
+            if (passageAlongLocalY)
+                box.size = new Vector2(Mathf.Max(size.x, 0.9f), gateThickness);
+            else
+                box.size = new Vector2(gateThickness, Mathf.Max(size.y, 0.9f));
+        }
+
+        EffectiveOpenDistance = Mathf.Max(openDistance,
+            gateThickness * 0.5f + PlayerHalfThroughPassage + 0.1f);
+
+        // The gate follows the door's own state; it is shut unless the door is open (or, with
+        // releaseGateWhileOpening, already opening - see GateBlocking).
+        closedCollider.enabled = GateBlocking(State);
+        gateConfigured = true;
+    }
+
+    /// <summary>
+    /// True when this state still has to seal the doorway. A door that is opening unseals immediately when
+    /// <see cref="releaseGateWhileOpening"/> is set: holding the gate solid through the animation pins the player
+    /// against it exactly where the doorway meets the wall, and the solver then slides them along the gate and off
+    /// the opening - which is what "the doors are buggy, they shove you sideways" is.
+    /// </summary>
+    private bool GateBlocking(DoorState state)
+    {
+        if (state == DoorState.Open) return false;
+        if (state == DoorState.Opening && releaseGateWhileOpening) return false;
+        return true;
+    }
+
+    /// <summary>True once the doorway seal has been shaped into a gate.</summary>
+    public bool GateConfigured { get { return gateConfigured; } }
 
     private void Awake()
     {
@@ -113,6 +203,7 @@ public class ProximityAirlock : MonoBehaviour
         }
 
         RefreshSensors();
+        ConfigureGate();
     }
 
     private void Update()
@@ -133,7 +224,7 @@ public class ProximityAirlock : MonoBehaviour
         switch (State)
         {
             case DoorState.Closed:
-                if (NearestApertureDistance <= openDistance)
+                if (NearestApertureDistance <= EffectiveOpenDistance)
                 {
                     BeginOpening();
                 }
@@ -168,7 +259,7 @@ public class ProximityAirlock : MonoBehaviour
             case DoorState.Closing:
                 // Someone stepped back into the aperture: re-open instead of
                 // finishing the close, which is what stops doorway chatter.
-                if (NearestApertureDistance <= openDistance)
+                if (NearestApertureDistance <= EffectiveOpenDistance)
                 {
                     BeginOpening();
                     break;
@@ -300,7 +391,7 @@ public class ProximityAirlock : MonoBehaviour
 
         if (closedCollider != null)
         {
-            closedCollider.enabled = next != DoorState.Open;
+            closedCollider.enabled = GateBlocking(next);
         }
 
         if (previous != next && logTransitions)
