@@ -386,6 +386,12 @@ public class HandSystem : MonoBehaviour
         HandChanged?.Invoke(CurrentHandSlot);
         Debug.Log($"Hand changed: {CurrentHandSlot}");
     }
+    public bool SelectHand(HandSlot hand)
+    {
+        if (IsHandReserved(hand)) return false;
+        if (CurrentHandSlot != hand) SetActiveHand(hand);
+        return true;
+    }
     public void SwapHands()
     {
         TryUnwield(HeldItem(CurrentHandSlot));

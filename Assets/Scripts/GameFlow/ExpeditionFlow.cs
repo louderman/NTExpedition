@@ -87,6 +87,7 @@ public class ExpeditionFlow : MonoBehaviour
     public void Play()
     {
         if (navigating) return;
+        RoomRunState.Reset();
         if (runScore != null) runScore.ResetToDefault();
         Navigate(config.loadingScene);
     }
@@ -107,6 +108,7 @@ public class ExpeditionFlow : MonoBehaviour
     public void RestartRun()
     {
         if (navigating) return;
+        RoomRunState.Reset();
         // Every listener of OnGameRestart resets its own component (actor FSM, buff FSM, camera,
         // run score, audio), so restarting the game returns the whole level to its authored start
         // state without any manager object holding the values.

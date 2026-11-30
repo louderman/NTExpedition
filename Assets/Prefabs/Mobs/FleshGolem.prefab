@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 1951359649628977722}
   - component: {fileID: 5383786149919367366}
   - component: {fileID: 3120391535906824040}
+  - component: {fileID: 729871268045607449}
+  - component: {fileID: 729871268045607450}
   m_Layer: 0
   m_Name: FleshGolem
   m_TagString: FleshGolem
@@ -129,6 +131,49 @@ MonoBehaviour:
   mobBody: {fileID: 5383786149919367366}
   lethal: 1
   directionless: 0
+  aggroRadius: 6
+  deaggroRadius: 10
+  repathInterval: 0.3
+  navigationFloor: {fileID: 0}
+--- !u!114 &729871268045607449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3291428769164681841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 369bb6363b9be2b51a97404e37a77ba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobContactDamage
+  damage: 10
+  interval: 1
+  onPlayerDamaged: {fileID: 11400000, guid: 5d6cf8fd179d00239b84a72582ba87c6, type: 2}
+--- !u!114 &729871268045607450
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3291428769164681841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d1b2c4e9a534cefb8c1f60a2d3e5b47, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobAttackFeedback
+  windupDuration: 0.22
+  windupPullBack: 0.09
+  windupStretch: 1.1
+  lungeDistance: 0.3
+  lungeLegDuration: 0.1
+  swingClip: {fileID: 8300000, guid: c44f0b5f7fbf3461e4d9d289d3fbbd61, type: 3}
+  impactClips:
+  - {fileID: 8300000, guid: 7e7dc659104c7b61725f9141b9c1cf1b, type: 3}
+  - {fileID: 8300000, guid: 87261beabb11e5cce4ccc0a7ef033b2f, type: 3}
+  - {fileID: 8300000, guid: f8d4c19bc844a9a4a41880560fea8bb9, type: 3}
+  swingVolume: 0.45
+  impactVolume: 0.8
 --- !u!1 &3710556480891885388
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 543ab41d61518460bbe375ee4bca00d6, type: 3}
+  m_Name: RoomGenerationConfig
+  m_EditorClassIdentifier: Assembly-CSharp::RoomGenerationConfig
+  rooms:
+  - sceneName: DebugArena
+    enabled: 1
+    baseEnemyCount: 2
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 8
+  - sceneName: LargeExploreArena
+    enabled: 1
+    baseEnemyCount: 4
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 11
+  - sceneName: LargeBattleArena
+    enabled: 1
+    baseEnemyCount: 8
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 14
+  avoidImmediateRepeat: 1
+  baseEnemyCount: 2
+  enemiesAddedPerVisitedRoom: 1
+  maximumEnemyCount: 8

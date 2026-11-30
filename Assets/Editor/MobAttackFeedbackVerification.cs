@@ -13,14 +13,17 @@ public static class MobAttackFeedbackVerification
     {
         var failures = new System.Text.StringBuilder();
 
-        // ---- 1. the prefab every Hugger instance comes from
+        // ---- 1. every prefab the random combat-room generator can choose
         var hugger = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mobs/FleshHugger.prefab");
         if (hugger == null) failures.AppendLine("Hugger prefab missing");
         else VerifyMob(hugger, "FleshHugger.prefab", failures);
+        var golem = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mobs/FleshGolem.prefab");
+        if (golem == null) failures.AppendLine("Golem prefab missing");
+        else VerifyMob(golem, "FleshGolem.prefab", failures);
 
-        // ---- 2. every scene-seated mob in every scene that has one
+        // ---- 2. scene-seated mobs still need feedback, while generated rooms must reference only
+        // prefabs that passed the checks above.
         int mobsChecked = 0;
-        int sceneAdded = 0;
         foreach (var scenePath in new[]
         {
             "Assets/Scenes/LargeBattleArena.unity", "Assets/Scenes/LargeExploreArena.unity",
@@ -33,23 +36,39 @@ public static class MobAttackFeedbackVerification
             foreach (var mob in root.GetComponentsInChildren<MobContactDamage>(true))
             {
                 mobsChecked++;
-                // A scene-added component carries a plain MonoBehaviour fileID (no prefab source);
-                // prefab-internal ones are cloned from the prefab, which already ships the feedback.
-                bool fromPrefab = EditorUtility.IsPersistent(mob) ||
-                    PrefabUtility.GetCorrespondingObjectFromSource(mob) != null;
-                if (!fromPrefab) sceneAdded++;
                 if (mob.GetComponentInChildren<MobAttackFeedback>(true) == null)
                     failures.AppendLine($"{scenePath}: mob '{mob.name}' has contact damage but no MobAttackFeedback");
             }
+
+            var generators = new System.Collections.Generic.List<CombatRoomGenerator>();
+            foreach (var root in scene.GetRootGameObjects())
+                generators.AddRange(root.GetComponentsInChildren<CombatRoomGenerator>(true));
+            bool generatedRoom = scenePath != "Assets/Scenes/SampleScene.unity";
+            if (generatedRoom && generators.Count != 1)
+                failures.AppendLine($"{scenePath}: expected one CombatRoomGenerator, found {generators.Count}");
+            foreach (var generator in generators)
+            {
+                var serialized = new SerializedObject(generator);
+                var prefabs = serialized.FindProperty("enemyPrefabs");
+                if (prefabs == null || prefabs.arraySize == 0)
+                {
+                    failures.AppendLine($"{scenePath}: generator has no enemy prefabs");
+                    continue;
+                }
+                for (int i = 0; i < prefabs.arraySize; i++)
+                {
+                    var prefab = prefabs.GetArrayElementAtIndex(i).objectReferenceValue as GameObject;
+                    if (prefab == null)
+                        failures.AppendLine($"{scenePath}: generator enemy prefab {i} is empty");
+                    else if (prefab.GetComponent<MobAttackFeedback>() == null)
+                        failures.AppendLine($"{scenePath}: generated prefab '{prefab.name}' has no MobAttackFeedback");
+                }
+                var spawnRoot = serialized.FindProperty("spawnPointRoot")?.objectReferenceValue as Transform;
+                if (spawnRoot == null || spawnRoot.GetComponentsInChildren<EnemySpawnPoint>(true).Length == 0)
+                    failures.AppendLine($"{scenePath}: generator has no enemy spawn points");
+            }
             EditorSceneManager.CloseScene(scene, true);
         }
-
-        // Every mob with contact damage must have feedback; the scene-added ones are this card's edits
-        // (7 + 6 + 1 + 1). A drop here means a mob was added without feedback, which is what this gate is for.
-        if (sceneAdded != 15)
-            failures.AppendLine($"expected 15 scene-added mobs with feedback, found {sceneAdded}");
-        if (mobsChecked < 15)
-            failures.AppendLine($"only {mobsChecked} mobs carry contact damage; expected at least 15");
 
         // ---- 3. the generic damage path every mob still goes through
         var contact = AssetDatabase.LoadAssetAtPath<MonoScript>("Assets/Scripts/Actors/MobContactDamage.cs");
@@ -57,36 +76,15 @@ public static class MobAttackFeedbackVerification
 
         // ---- 3. a health-less mob (FleshGolem) must not gain a Health just from this card, and must still
         // have the feedback component wired. This is the case RequireComponent(typeof(Health)) broke.
-        var golem = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mobs/FleshGolem.prefab");
         if (golem != null && golem.GetComponent<Health>() != null)
             failures.AppendLine("FleshGolem gained a Health component; this card must not add one");
-        var golemMobs = 0;
-        foreach (var scenePath in new[] { "Assets/Scenes/LargeBattleArena.unity", "Assets/Scenes/LargeExploreArena.unity" })
-        {
-            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
-            if (!scene.IsValid()) continue;
-            foreach (var root in scene.GetRootGameObjects())
-            foreach (var mob in root.GetComponentsInChildren<MobAttackFeedback>(true))
-            {
-                if (PrefabUtility.GetCorrespondingObjectFromSource(mob) != null) continue;
-                var contactOnMob = mob.GetComponent<MobContactDamage>();
-                if (contactOnMob == null) continue;
-                // Any scene-added mob without Health is the golem case: the animation must still exist and
-                // must not have pulled a Health in with it.
-                if (mob.GetComponent<Health>() == null)
-                {
-                    golemMobs++;
-                    if (mob.GetComponent<MobAttackFeedback>() == null)
-                        failures.AppendLine($"{scenePath}: health-less mob '{mob.name}' has no feedback");
-                }
-            }
-            EditorSceneManager.CloseScene(scene, true);
-        }
-        Debug.Log($"MOB_HEALTHLESS_OK healthless_scene_mobs={golemMobs}");
+        if (golem != null && golem.GetComponent<MobAttackFeedback>() == null)
+            failures.AppendLine("FleshGolem prefab has no MobAttackFeedback");
+        Debug.Log("MOB_HEALTHLESS_OK generated Golem prefab has feedback without Health");
 
         if (failures.Length > 0)
             throw new System.Exception("MOB_FEEDBACK_ASSETS_RED:\n" + failures);
-        Debug.Log($"MOB_FEEDBACK_ASSETS_PASS (prefab + {mobsChecked} scene-wired mobs)");
+        Debug.Log($"MOB_FEEDBACK_ASSETS_PASS (both generated prefabs + {mobsChecked} remaining scene-wired mobs)");
     }
 
     static void VerifyMob(GameObject mob, string label, System.Text.StringBuilder failures)
@@ -99,6 +97,9 @@ public static class MobAttackFeedbackVerification
         // Stats must be untouched by this card.
         if (contact.Damage != 10) failures.AppendLine($"{label}: damage changed to {contact.Damage}");
         if (!Mathf.Approximately(contact.Interval, 1f)) failures.AppendLine($"{label}: interval changed to {contact.Interval}");
+        var contactSerialized = new SerializedObject(contact);
+        if (contactSerialized.FindProperty("onPlayerDamaged")?.objectReferenceValue == null)
+            failures.AppendLine($"{label}: OnPlayerDamaged event is not assigned");
         var health = mob.GetComponent<Health>();
         if (health != null && health.MaxHP != 50) failures.AppendLine($"{label}: mob maxHP not the shipped 50");
         var movement = mob.GetComponent<MobMovement>();

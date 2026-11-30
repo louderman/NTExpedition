@@ -582,6 +582,6 @@ public class HandSlotClickTarget : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Left && handSystem != null)
-            handSystem.TryMoveActiveItemTo(hand);
+            handSystem.SelectHand(hand);
     }
 }
