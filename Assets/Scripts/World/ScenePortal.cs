@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using System.Collections.Generic;
 
 // AI-assisted bounded demo: click a nearby ship console, or walk into the arena return zone.
 [RequireComponent(typeof(Collider2D))]
@@ -13,6 +14,8 @@ public class ScenePortal : MonoBehaviour
     /// the fixed destinationScene in charge (DebugArena stays the fallback / test entry).
     /// </summary>
     [SerializeField] private string[] randomDestinations;
+    [Tooltip("When assigned, this portal chooses from the configured combat rooms instead of using Destination Scene.")]
+    [SerializeField] private RoomGenerationConfig randomRoomConfig;
     [SerializeField] private bool enterToTravel;
     [SerializeField] private PlayerMovement player;
     [SerializeField] private float interactionDistance = 2f;
@@ -58,13 +61,37 @@ public class ScenePortal : MonoBehaviour
     public void Travel()
     {
         if (travelling || Time.timeScale == 0f) return; // Multiple overlapping colliders must not load twice.
-        string destination = PickDestination();
-        Debug.Log($"ScenePortal {name}: travelling to {destination}", this);
-        if (!Application.CanStreamedLevelBeLoaded(destination))
+        string sceneToLoad = PickDestination();
+        RoomGenerationConfig.RoomOption selectedRoom = null;
+
+        if (randomRoomConfig != null)
         {
-            Debug.LogError($"Scene is not enabled in Build Settings: {destination}", this);
+            List<RoomGenerationConfig.RoomOption> candidates =
+                randomRoomConfig.GetSelectableRooms(RoomRunState.LastRoomScene);
+            candidates.RemoveAll(room => !Application.CanStreamedLevelBeLoaded(room.sceneName));
+            if (candidates.Count == 0)
+            {
+                Debug.LogError("The random-room config has no eligible scenes enabled in the Build Profile Scene List.", this);
+                return;
+            }
+
+            selectedRoom = candidates[Random.Range(0, candidates.Count)];
+            sceneToLoad = selectedRoom.sceneName;
+        }
+
+        if (!Application.CanStreamedLevelBeLoaded(sceneToLoad))
+        {
+            Debug.LogError($"Scene is not enabled in Build Settings: {sceneToLoad}", this);
             return;
         }
+
+        if (selectedRoom != null)
+        {
+            int enemyCount = randomRoomConfig.GetEnemyCount(selectedRoom, RoomRunState.RoomsVisited);
+            RoomRunState.PrepareRoom(sceneToLoad, enemyCount);
+        }
+
+        Debug.Log($"ScenePortal {name}: travelling to {sceneToLoad}", this);
         travelling = true;
         Time.timeScale = 1f;
         // Dan's rule: held + stowed items travel with the player; snapshot the loadout while this scene is alive.
@@ -73,7 +100,7 @@ public class ScenePortal : MonoBehaviour
         // An item being dragged is neither held nor stowed, so capture it before the scene changes.
         PlayerLoadoutCarry.CaptureDragged(player != null ? player.GetComponent<ItemDragSystem>() : null);
         var flow = FindAnyObjectByType<ExpeditionFlow>();
-        if (flow != null) flow.Navigate(destination);
-        else SceneManager.LoadSceneAsync(destination, LoadSceneMode.Single);
+        if (flow != null) flow.Navigate(sceneToLoad);
+        else SceneManager.LoadSceneAsync(sceneToLoad, LoadSceneMode.Single);
     }
 }

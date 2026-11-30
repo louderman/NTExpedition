@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1951359649628977722}
   - component: {fileID: 5383786149919367366}
   - component: {fileID: 3120391535906824040}
+  - component: {fileID: 729871268045607449}
   m_Layer: 0
   m_Name: FleshGolem
   m_TagString: FleshGolem
@@ -129,6 +130,21 @@ MonoBehaviour:
   mobBody: {fileID: 5383786149919367366}
   lethal: 1
   directionless: 0
+--- !u!114 &729871268045607449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3291428769164681841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 369bb6363b9be2b51a97404e37a77ba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobContactDamage
+  damage: 10
+  interval: 1
+  onPlayerDamaged: {fileID: 11400000, guid: 5d6cf8fd179d00239b84a72582ba87c6, type: 2}
 --- !u!1 &3710556480891885388
 GameObject:
   m_ObjectHideFlags: 0

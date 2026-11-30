@@ -30,12 +30,27 @@ public static class PlayerLoadoutCarry
 
     static readonly List<Record> inTransit = new List<Record>();
     static Dictionary<string, GameObject> prefabByDefinitionName;
+    static HandSystem.HandSlot pendingActiveHand;
+    static bool hasPendingActiveHand;
 
     public static bool PendingCarry => inTransit.Count > 0;
     public static int PendingCarryCount => inTransit.Count;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetForPlaySession()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        inTransit.Clear();
+        prefabByDefinitionName = null;
+        hasPendingActiveHand = false;
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-    static void Init() { SceneManager.sceneLoaded += OnSceneLoaded; }
+    static void Init()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
 
     // ScenePortal calls this immediately before LoadSceneAsync: the outgoing scene still owns the items here.
     public static void Capture(HandSystem hands, InventoryContainer storage)
@@ -43,6 +58,8 @@ public static class PlayerLoadoutCarry
         int added = 0;
         if (hands != null)
         {
+            pendingActiveHand = hands.CurrentHandSlot;
+            hasPendingActiveHand = true;
             added += CaptureHeldItem(hands, HandSystem.HandSlot.Left);
             added += CaptureHeldItem(hands, HandSystem.HandSlot.Right);
         }
@@ -121,7 +138,7 @@ public static class PlayerLoadoutCarry
     // Runs when the destination scene is loaded (registered before its own AfterSceneLoad spawners).
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (inTransit.Count == 0) return;
+        if (inTransit.Count == 0 && !hasPendingActiveHand) return;
         var hands = Object.FindFirstObjectByType<HandSystem>();
         if (hands == null)
         {
@@ -159,6 +176,10 @@ public static class PlayerLoadoutCarry
             }
             item.transform.position = hands.transform.position;
             Physics2D.SyncTransforms();
+            HandSystem.HandSlot destinationHand = record.FromLeftHand
+                ? HandSystem.HandSlot.Left
+                : HandSystem.HandSlot.Right;
+            hands.SelectHand(destinationHand);
             if (!hands.TryPickup(item))
             {
                 // Both hands reserved or combat-locked: leave it in the world so the player can grab it.
@@ -171,6 +192,11 @@ public static class PlayerLoadoutCarry
         }
         inTransit.Clear();
         inTransit.AddRange(remaining);
+        if (hasPendingActiveHand)
+        {
+            hands.SelectHand(pendingActiveHand);
+            hasPendingActiveHand = false;
+        }
         Debug.Log($"{LogPrefix} restored {restored} item(s) into '{scene.name}'; {remaining.Count} still in transit");
     }
 
