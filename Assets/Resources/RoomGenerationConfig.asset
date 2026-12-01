@@ -28,6 +28,21 @@ MonoBehaviour:
     baseEnemyCount: 8
     enemiesAddedPerDifficulty: 1
     maximumEnemyCount: 14
+  - sceneName: ForkCombatRoom
+    enabled: 1
+    baseEnemyCount: 3
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 7
+  - sceneName: MediumExploreRoom
+    enabled: 1
+    baseEnemyCount: 5
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 10
+  - sceneName: OpenCombatRoom
+    enabled: 1
+    baseEnemyCount: 7
+    enemiesAddedPerDifficulty: 1
+    maximumEnemyCount: 13
   avoidImmediateRepeat: 1
   baseEnemyCount: 2
   enemiesAddedPerVisitedRoom: 1

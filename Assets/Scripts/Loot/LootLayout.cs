@@ -30,6 +30,9 @@ public class LootLayout : ScriptableObject
         public int minRolls = 1;
         public int maxRolls = 2;
 
+        [Tooltip("Chance that this point activates when the scene loads. 1 = always, 0.5 = 50%, 0 = never.")]
+        [Range(0f, 1f)] public float spawnChance = 1f;
+
         [Tooltip("One item of EVERY loot family always spawns here, on top of the random rolls. Only the " +
                  "demonstration point on each map uses this, so all four families are provably obtainable while " +
                  "the other points stay genuine random rolls.")]

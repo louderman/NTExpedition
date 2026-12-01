@@ -38,19 +38,7 @@ public class MobMovement : MonoBehaviour
     void Awake()
     {
         bodyCollider = GetComponent<Collider2D>();
-        if (navigationFloor == null)
-        {
-            foreach (Tilemap tilemap in FindObjectsByType<Tilemap>())
-            {
-                if (tilemap.gameObject.scene == gameObject.scene &&
-                    tilemap.gameObject.layer == LayerMask.NameToLayer("Floor"))
-                {
-                    navigationFloor = tilemap;
-                    break;
-                }
-            }
-        }
-        pathfinder = new GridPathfinder(navigationFloor);
+        EnsurePathfinder();
     }
 
     void OnValidate()
@@ -74,6 +62,22 @@ public class MobMovement : MonoBehaviour
         HoldPosition = false;
         path.Clear();
         nextPathTime = 0f;
+    }
+
+    public void SetNavigationFloor(Tilemap floor)
+    {
+        if (floor == null || floor.gameObject.scene != gameObject.scene) return;
+        navigationFloor = floor;
+        pathfinder = new GridPathfinder(navigationFloor);
+        path.Clear();
+        nextPathTime = 0f;
+    }
+
+    bool EnsurePathfinder()
+    {
+        if (navigationFloor != null && pathfinder != null) return true;
+        SetNavigationFloor(GridPathfinder.FindSceneFloor(gameObject.scene));
+        return navigationFloor != null && pathfinder != null;
     }
 
     public void FaceTarget()
@@ -156,6 +160,11 @@ public class MobMovement : MonoBehaviour
         {
             mobBody.linearVelocity = Vector2.zero;
             FaceTarget();
+            return;
+        }
+        if (!EnsurePathfinder())
+        {
+            mobBody.linearVelocity = Vector2.zero;
             return;
         }
 

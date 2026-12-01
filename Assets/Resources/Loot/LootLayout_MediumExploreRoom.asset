@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1286d40706d949fea1737f52e53c9251, type: 3}
+  m_Name: LootLayout_MediumExploreRoom
+  m_EditorClassIdentifier: Assembly-CSharp::LootLayout
+  sceneName: MediumExploreRoom
+  defaultPool: {fileID: 11400000, guid: 7ef08d03e147474ebef762bb3a7c7cd6, type: 2}
+  points:
+  - position: {x: -7.2577496, y: 7.16}
+    note: east arrival room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -34.42, y: 18.74}
+    note: north central room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -54.65, y: 18.74}
+    note: north-west room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -66.7, y: 7.96}
+    note: west central room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -54.06, y: -20.82}
+    note: south-west room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -25.28, y: -21.01}
+    note: south-east room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -103.58, y: 38.16}
+    note: far north-west room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -119.78, y: 2.53}
+    note: far west room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}
+  - position: {x: -107.94, y: -37.83}
+    note: far south-west room
+    minRolls: 1
+    maxRolls: 2
+    spawnChance: 1
+    guaranteedCoverage: 0
+    poolOverride: {fileID: 0}

@@ -21,7 +21,7 @@ public class HomeShipStaging : MonoBehaviour
 
     const string LogTag = "[HomeShip]";
     const string HubScene = "HomeShip";
-    /// <summary>The hub scene the ship console's early-return action flies back to (kanban t_000de8ee).</summary>
+    /// <summary>The hub scene that owns and initially launches the persistent ship.</summary>
     public const string HubSceneName = HubScene;
     static readonly string[] NonMapScenes = { "Main Menu", "Loading" };
 
@@ -363,12 +363,26 @@ public class HomeShipStaging : MonoBehaviour
     // ------------------------------------------------------------------ exploration maps
     void EnterMap(Scene scene)
     {
+        AttachableHomeShip authoredShip = FindAttachableShip(scene);
         if (!HasPersistentShip)
         {
+            if (authoredShip != null)
+            {
+                LastStagedScene = scene.name;
+                LastStagingSummary = "using the scene-authored attachable ship (no persistent ship was loaded)";
+                Debug.Log(LogTag + " '" + scene.name + "': using its player-free authored ship copy");
+                return;
+            }
             Debug.LogError(LogTag + " '" + scene.name + "': no persistent ship to stage (the HomeShip hub never loaded)");
             return;
         }
         stagedMaps++;
+
+        if (authoredShip != null)
+        {
+            StageAtAuthoredShip(scene, authoredShip);
+            return;
+        }
 
         Tilemap wall, floor;
         FindMaps(scene, out wall, out floor);
@@ -522,6 +536,41 @@ public class HomeShipStaging : MonoBehaviour
             body.linearVelocity = Vector2.zero;
         }
         Physics2D.SyncTransforms();
+    }
+
+    AttachableHomeShip FindAttachableShip(Scene scene)
+    {
+        AttachableHomeShip found = null;
+        var markers = Object.FindObjectsByType<AttachableHomeShip>(FindObjectsInactive.Include);
+        for (int i = 0; i < markers.Length; i++)
+        {
+            if (markers[i] == null || markers[i].gameObject.scene != scene) continue;
+            if (found == null) found = markers[i];
+            else Debug.LogWarning(LogTag + " '" + scene.name + "' contains multiple AttachableHomeShip roots; using '" +
+                                  found.name + "' and ignoring '" + markers[i].name + "'");
+        }
+        return found;
+    }
+
+    void StageAtAuthoredShip(Scene scene, AttachableHomeShip authoredShip)
+    {
+        Vector3 position = authoredShip.transform.position;
+        Quaternion rotation = authoredShip.transform.rotation;
+        authoredShip.gameObject.SetActive(false); // Keep scene references valid; suppress only the duplicate body.
+        shipRoot.SetPositionAndRotation(position, rotation);
+        Physics2D.SyncTransforms();
+
+        ClearDockState();
+        LastStagedScene = scene.name;
+        LastWalkCells = -1;
+        LastVoidWalkCells = 0;
+        LastOpeningCells = 0;
+        LastOutward = "authored";
+        LastOpeningWorld = position;
+        LastFootprintOverlaps = 0;
+        LastStagingSummary = "persistent ship placed at authored attachable root " + position.ToString("0.##") +
+                             " rotation " + rotation.eulerAngles.z.ToString("0.##") + " degrees";
+        Debug.Log(LogTag + " MAP " + scene.name + " (staging #" + stagedMaps + "): " + LastStagingSummary);
     }
 
     // --------------------------------------------------------------------------- marked docking bays
@@ -1524,9 +1573,17 @@ public class HomeShipStaging : MonoBehaviour
 
     Rect CargoRectWorld()
     {
-        var min = shipRoot.TransformPoint(new Vector3(cargoRect.xMin, cargoRect.yMin, 0f));
-        var max = shipRoot.TransformPoint(new Vector3(cargoRect.xMax, cargoRect.yMax, 0f));
-        return new Rect(min.x, min.y, max.x - min.x, max.y - min.y);
+        // The reusable attachable ship may be rotated to fit a north/south/east/west map edge.
+        // Transform all four corners so the world-space cargo bounds remain valid at 90/180 degrees.
+        Vector3 a = shipRoot.TransformPoint(new Vector3(cargoRect.xMin, cargoRect.yMin, 0f));
+        Vector3 b = shipRoot.TransformPoint(new Vector3(cargoRect.xMin, cargoRect.yMax, 0f));
+        Vector3 c = shipRoot.TransformPoint(new Vector3(cargoRect.xMax, cargoRect.yMin, 0f));
+        Vector3 d = shipRoot.TransformPoint(new Vector3(cargoRect.xMax, cargoRect.yMax, 0f));
+        float xmin = Mathf.Min(a.x, b.x, c.x, d.x);
+        float xmax = Mathf.Max(a.x, b.x, c.x, d.x);
+        float ymin = Mathf.Min(a.y, b.y, c.y, d.y);
+        float ymax = Mathf.Max(a.y, b.y, c.y, d.y);
+        return Rect.MinMaxRect(xmin, ymin, xmax, ymax);
     }
 
     // ------------------------------------------------------------------ cargo: what is physically on the deck
@@ -1599,13 +1656,15 @@ public class HomeShipStaging : MonoBehaviour
             // A bag's own grid (kanban t_072618ed) is never the player's stowage: its contents travel inside the
             // bag object, so snapshotting them here as well would duplicate every stored item on a hop.
             if (c.OwnerItem != null) continue;
+            // A reusable authored ship has its own physical crate. It is never the player's abstract stowage,
+            // even when the map was opened directly and no persistent ship exists.
+            if (c.GetComponentInParent<AttachableHomeShip>(true) != null) continue;
+            if (c.GetComponentInParent<StorageCrate>(true) != null) continue;
             if (!ship) return c;
             if (IsAboardShip(c.transform)) continue;
             // A crate's grid is a world fixture, never the player's stowage: this also skips the hub's freshly
             // authored duplicate crate, which may still be active when the loadout restore runs before EnterHub
             // has switched it off (kanban t_000de8ee).
-            if (c.GetComponentInParent<StorageCrate>(true) != null) continue;
-
             return c;
         }
         return null;

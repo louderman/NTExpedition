@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 
 // Standard four-way A*: https://www.redblobgames.com/pathfinding/a-star/introduction.html
@@ -17,6 +18,23 @@ public sealed class GridPathfinder
     public GridPathfinder(Tilemap floor)
     {
         this.floor = floor;
+    }
+
+    /// <summary>Returns the combat map's floor, never the duplicate floor carried by an attached ship.</summary>
+    public static Tilemap FindSceneFloor(Scene scene)
+    {
+        int floorLayer = LayerMask.NameToLayer("Floor");
+        Tilemap nameFallback = null;
+        foreach (Tilemap tilemap in Object.FindObjectsByType<Tilemap>(FindObjectsInactive.Include))
+        {
+            if (tilemap == null || tilemap.gameObject.scene != scene) continue;
+            if (tilemap.GetComponentInParent<AttachableHomeShip>(true) != null) continue;
+            if (tilemap.gameObject.layer == floorLayer) return tilemap;
+            if (nameFallback == null &&
+                tilemap.name.Equals("floor", System.StringComparison.OrdinalIgnoreCase))
+                nameFallback = tilemap;
+        }
+        return nameFallback;
     }
 
     public bool CanTravel(Vector2 from, Vector2 to, Vector2 bodySize)
@@ -49,8 +67,10 @@ public sealed class GridPathfinder
     public bool FindPath(Vector2 from, Vector2 to, Vector2 bodySize, List<Vector2> path)
     {
         path.Clear();
-        if (floor == null || !floor.HasTile(floor.WorldToCell(from)) ||
-            !floor.HasTile(floor.WorldToCell(to))) return false;
+        if (floor == null) return false;
+        // Doorways and attached-ship deck edges can put an actor just outside the map tilemap.
+        // TryNearestCell deliberately searches the surrounding cells, so do not reject those
+        // positions before it gets a chance to reconnect them to the navigable floor.
         if (!TryNearestCell(from, bodySize, true, out Vector3Int start) ||
             !TryNearestCell(to, bodySize, false, out Vector3Int goal)) return false;
 

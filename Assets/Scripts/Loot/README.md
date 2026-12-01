@@ -53,6 +53,7 @@ as well; it does not duplicate the HomeShip placements.
    spawner snaps each point to the nearest floor cell that is not a wall, is outside the parked HomeShip's
    footprint, and is walkable from the player's arrival cell. `note` is the label you see in the spawner log.
 3. **Add a point:** `points` → `+`. Give it `position`, `note`, `minRolls`/`maxRolls` (1–2 is the usual spread).
+   Set `spawnChance` to `1` for an always-active point, `0.5` for 50%, or any value from `0` to `1`.
 4. **Retune the odds:** open the layout's `defaultPool` (`ExplorationLoot`) and change `weight`, or
    `minAmount`/`maxAmount`, per entry. Weight is relative within the table; `0` disables an entry without
    deleting it. A single point can use a different pool via its `poolOverride`.
@@ -73,8 +74,8 @@ loot change, and it means a loot edit can never corrupt a scene.
 * To **move** a point, change its `position` in the layout asset (drag the x/y fields, or use the asset's vector
   field). The spawner reads that value on the next scene load, snaps it to a legal floor cell and logs the point
   it resolved to.
-* To **add** a point, add an entry to `points` (step 3 above). To **remove** one, delete the entry or set its
-  `minRolls`/`maxRolls` to 0 and disable it via the pool (weight 0) — the point then rolls nothing.
+* To **add** a point, add an entry to `points` (step 3 above). To **remove** one, delete the entry; to temporarily
+  disable it without losing its settings, set `spawnChance` to `0`.
 * Moving a point does not need pixel-perfect accuracy: the snap step resolves it to the nearest legal cell and
   reports the result in the spawner log (`[Loot] <scene> | point <note> ... world(x,y)`), so if a point lands
   somewhere you did not intend, the log tells you the cell it actually used.

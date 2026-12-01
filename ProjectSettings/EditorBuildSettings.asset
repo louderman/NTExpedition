@@ -26,5 +26,14 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
+  - enabled: 1
+    path: Assets/Scenes/ForkCombatRoom.unity
+    guid: e4682afa877004aafb4cfd664241232f
+  - enabled: 1
+    path: Assets/Scenes/MediumExploreRoom.unity
+    guid: c2c25f14d040f44dda02f2e86913a217
+  - enabled: 1
+    path: Assets/Scenes/OpenCombatRoom.unity
+    guid: e08da7c4ebc6040d79f314808f059e98
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
