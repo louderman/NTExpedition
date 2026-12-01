@@ -94,6 +94,23 @@ public class HomeShipStaging : MonoBehaviour
         Debug.Log(LogTag + " traveller online (persistent HomeShip, off-map staging per exploration map)");
     }
 
+    /// <summary>Ends the travelling-ship session when an expedition is abandoned for the main menu.</summary>
+    public static void EndExpedition()
+    {
+        HomeShipStaging current = Instance;
+        if (current == null) return;
+
+        SceneManager.sceneLoaded -= current.OnSceneLoaded;
+        if (subscribedHandler != null && ReferenceEquals(subscribedHandler.Target, current))
+        {
+            SceneManager.sceneLoaded -= subscribedHandler;
+            subscribedHandler = null;
+        }
+        Instance = null;
+        if (current.shipRoot != null) Object.Destroy(current.shipRoot.gameObject);
+        Object.Destroy(current.gameObject);
+    }
+
     // The exact delegate this class subscribed with. Holding it lets teardown (and a later session's Init) remove
     // the subscription by identity, which a destroyed instance can still match.
     static UnityEngine.Events.UnityAction<Scene, LoadSceneMode> subscribedHandler;
