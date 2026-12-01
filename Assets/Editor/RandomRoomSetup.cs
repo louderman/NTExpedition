@@ -10,6 +10,8 @@ public static class RandomRoomSetup
     const string ConfigPath = "Assets/Resources/RoomGenerationConfig.asset";
     const string HuggerPath = "Assets/Prefabs/Mobs/FleshHugger.prefab";
     const string GolemPath = "Assets/Prefabs/Mobs/FleshGolem.prefab";
+    const string ShellbackPath = "Assets/Prefabs/Mobs/Shellback.prefab";
+    const string BroodTenderPath = "Assets/Prefabs/Mobs/BroodTender.prefab";
     const string DamageEventPath = "Assets/Data/Events/OnPlayerDamaged.asset";
     const string SwingClipPath = "Assets/Audio/SS14/Melee/punchmiss.ogg";
     static readonly string[] ImpactClipPaths =
@@ -50,7 +52,8 @@ public static class RandomRoomSetup
         ConfigureGolemPrefab();
         ConfigureHomeShip(config);
         foreach (string scenePath in RoomScenePaths)
-            ConfigureCombatRoom(scenePath, config);
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) != null)
+                ConfigureCombatRoom(scenePath, config);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -167,9 +170,9 @@ public static class RandomRoomSetup
         }
 
         Transform spawnPointRoot = generator.transform.Find("SpawnPoints");
-        GameObject hugger = AssetDatabase.LoadAssetAtPath<GameObject>(HuggerPath);
-        GameObject golem = AssetDatabase.LoadAssetAtPath<GameObject>(GolemPath);
-        generator.Configure(config, player, spawnPointRoot, enemies.transform, new[] { hugger, golem });
+        var prefabs = new[] { HuggerPath, GolemPath, ShellbackPath, BroodTenderPath }
+            .Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path));
+        generator.Configure(config, player, spawnPointRoot, enemies.transform, prefabs);
         EditorUtility.SetDirty(generator);
         EditorSceneManager.SaveScene(scene);
     }

@@ -155,6 +155,8 @@ MonoBehaviour:
   enemyPrefabs:
   - {fileID: 1835714799980602221, guid: c609d649ee5c39adaa6bafbbce06cfba, type: 3}
   - {fileID: 3291428769164681841, guid: 4647c7a4f662a6ed78cb55f7cc379818, type: 3}
+  - {fileID: 1835714799980602221, guid: 78966d4d0da24140946f837b2f1bd227, type: 3}
+  - {fileID: 1835714799980602221, guid: 7c19666e27eb4cc483d5946804729fb5, type: 3}
 --- !u!4 &83095685
 Transform:
   m_ObjectHideFlags: 0

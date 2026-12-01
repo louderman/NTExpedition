@@ -149,12 +149,15 @@ public static class AdditionalRoomTemplates
             var serialized = new SerializedObject(generator);
             var prefabs = serialized.FindProperty("enemyPrefabs");
             if (prefabs == null || prefabs.arraySize < 2)
-                failures.AppendLine($"{sceneName}: generator does not contain both enemy prefabs");
+                failures.AppendLine($"{sceneName}: generator has fewer than two enemy prefabs");
             else
                 for (int i = 0; i < prefabs.arraySize; i++)
                 {
                     GameObject prefab = prefabs.GetArrayElementAtIndex(i).objectReferenceValue as GameObject;
-                    if (prefab == null || prefab.GetComponent<MobAttackFeedback>() == null)
+                    if (prefab == null)
+                        failures.AppendLine($"{sceneName}: enemy prefab {i} is empty");
+                    else if (prefab.GetComponent<MobContactDamage>() != null &&
+                        prefab.GetComponent<MobAttackFeedback>() == null)
                         failures.AppendLine($"{sceneName}: enemy prefab {i} is missing MobAttackFeedback");
                 }
         }
