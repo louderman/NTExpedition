@@ -18,63 +18,63 @@ MonoBehaviour:
   - position: {x: -7.2577496, y: 7.16}
     note: east arrival room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -34.42, y: 18.74}
     note: north central room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -54.65, y: 18.74}
     note: north-west room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -66.7, y: 7.96}
     note: west central room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -54.06, y: -20.82}
     note: south-west room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -25.28, y: -21.01}
     note: south-east room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -103.58, y: 38.16}
     note: far north-west room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -119.78, y: 2.53}
     note: far west room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -107.94, y: -37.83}
     note: far south-west room
     minRolls: 1
-    maxRolls: 2
-    spawnChance: 1
+    maxRolls: 1
+    spawnChance: 0.35
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}

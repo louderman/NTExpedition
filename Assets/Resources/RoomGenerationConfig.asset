@@ -20,24 +20,24 @@ MonoBehaviour:
     maximumEnemyCount: 8
   - sceneName: LargeExploreArena
     enabled: 1
-    baseEnemyCount: 4
-    enemiesAddedPerDifficulty: 1
-    maximumEnemyCount: 11
+    baseEnemyCount: 6
+    enemiesAddedPerDifficulty: 2
+    maximumEnemyCount: 18
   - sceneName: LargeBattleArena
     enabled: 1
-    baseEnemyCount: 8
-    enemiesAddedPerDifficulty: 1
+    baseEnemyCount: 10
+    enemiesAddedPerDifficulty: 2
     maximumEnemyCount: 14
   - sceneName: ForkCombatRoom
     enabled: 1
-    baseEnemyCount: 3
-    enemiesAddedPerDifficulty: 1
-    maximumEnemyCount: 7
+    baseEnemyCount: 5
+    enemiesAddedPerDifficulty: 2
+    maximumEnemyCount: 15
   - sceneName: MediumExploreRoom
     enabled: 1
-    baseEnemyCount: 5
-    enemiesAddedPerDifficulty: 1
-    maximumEnemyCount: 10
+    baseEnemyCount: 7
+    enemiesAddedPerDifficulty: 2
+    maximumEnemyCount: 18
   - sceneName: OpenCombatRoom
     enabled: 1
     baseEnemyCount: 7

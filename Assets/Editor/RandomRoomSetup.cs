@@ -29,8 +29,9 @@ public static class RandomRoomSetup
         "Assets/Scenes/OpenCombatRoom.unity"
     };
 
-    static readonly int[] RoomBaseEnemyCounts = { 2, 4, 8, 3, 5, 7 };
-    static readonly int[] RoomMaximumEnemyCounts = { 8, 11, 14, 7, 10, 13 };
+    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 5, 7, 7 };
+    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 2, 2, 1 };
+    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 15, 18, 13 };
 
     static readonly Vector3[] DebugArenaPoints =
     {
@@ -93,7 +94,7 @@ public static class RandomRoomSetup
             room.FindPropertyRelative("sceneName").stringValue = sceneName;
             room.FindPropertyRelative("enabled").boolValue = true;
             room.FindPropertyRelative("baseEnemyCount").intValue = RoomBaseEnemyCounts[i];
-            room.FindPropertyRelative("enemiesAddedPerDifficulty").intValue = 1;
+            room.FindPropertyRelative("enemiesAddedPerDifficulty").intValue = RoomEnemyGrowthRates[i];
             room.FindPropertyRelative("maximumEnemyCount").intValue = RoomMaximumEnemyCounts[i];
         }
         if (created)

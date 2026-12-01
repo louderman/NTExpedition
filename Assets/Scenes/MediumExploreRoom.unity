@@ -14257,7 +14257,7 @@ MonoBehaviour:
   destinationScene: HomeShip
   randomDestinations: []
   randomRoomConfig: {fileID: 0}
-  enterToTravel: 1
+  enterToTravel: 0
   player: {fileID: 1718987722}
   interactionDistance: 2
 --- !u!61 &1182908158
