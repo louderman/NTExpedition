@@ -1,0 +1,2 @@
+Shellback, Brood Tender and the healing orb are original Wreckbound pixel art created with Python and Pillow.
+The sheets contain 32 by 32 idle, windup and downed frames.

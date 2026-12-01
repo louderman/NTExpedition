@@ -4,9 +4,8 @@ using UnityEngine;
 
 // Batchmode asset gate for kanban t_87ffd067, run as
 //   Unity -batchmode -nographics -quit -projectPath <iso> -executeMethod MobAttackFeedbackVerification.CheckAssets
-// Exit code 0 + MOB_FEEDBACK_ASSETS_PASS means every mob that can damage the player is wired for the
-// new attack feedback and still carries its original stats. This is the half of the proof the runtime
-// self-test cannot give (it builds its own fixture, so it cannot see the prefabs or scenes).
+// MOB_FEEDBACK_ASSETS_PASS confirms that contact attackers have feedback wired in the scenes
+// and that the original melee prefabs retain their stats.
 public static class MobAttackFeedbackVerification
 {
     public static void CheckAssets()
@@ -21,8 +20,7 @@ public static class MobAttackFeedbackVerification
         if (golem == null) failures.AppendLine("Golem prefab missing");
         else VerifyMob(golem, "FleshGolem.prefab", failures);
 
-        // ---- 2. scene-seated mobs still need feedback, while generated rooms must reference only
-        // prefabs that passed the checks above.
+        // ---- 2. both authored and randomly spawned contact attackers need feedback.
         int mobsChecked = 0;
         foreach (var scenePath in new[]
         {
@@ -60,7 +58,8 @@ public static class MobAttackFeedbackVerification
                     var prefab = prefabs.GetArrayElementAtIndex(i).objectReferenceValue as GameObject;
                     if (prefab == null)
                         failures.AppendLine($"{scenePath}: generator enemy prefab {i} is empty");
-                    else if (prefab.GetComponent<MobAttackFeedback>() == null)
+                    else if (prefab.GetComponent<MobContactDamage>() != null &&
+                        prefab.GetComponent<MobAttackFeedback>() == null)
                         failures.AppendLine($"{scenePath}: generated prefab '{prefab.name}' has no MobAttackFeedback");
                 }
                 var spawnRoot = serialized.FindProperty("spawnPointRoot")?.objectReferenceValue as Transform;

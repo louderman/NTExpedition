@@ -8,6 +8,7 @@ public class Health : MonoBehaviour
     public int MaxHP {get {return maxHP;}}
     public float CurrentHP {get {return currentHP;}}
     public event Action<float, int> HealthChanged;
+    public event Action Damaged;
     public event Action Died;
     [SerializeField] private bool debugDamageEnabled = false;
 
@@ -67,6 +68,7 @@ public class Health : MonoBehaviour
         currentHP = Mathf.Clamp(CurrentHP, 0f, MaxHP);
         Debug.Log($"HP: {currentHP}");
         HealthChanged?.Invoke(currentHP, maxHP);
+        Damaged?.Invoke();
         if(CurrentHP == 0)
         {
             Died?.Invoke();
