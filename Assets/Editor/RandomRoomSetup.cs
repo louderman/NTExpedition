@@ -27,13 +27,12 @@ public static class RandomRoomSetup
         "Assets/Scenes/LargeExploreArena.unity",
         "Assets/Scenes/LargeBattleArena.unity",
         "Assets/Scenes/ForkCombatRoom.unity",
-        "Assets/Scenes/MediumExploreRoom.unity",
-        "Assets/Scenes/OpenCombatRoom.unity"
+        "Assets/Scenes/MediumExploreRoom.unity"
     };
 
-    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 5, 7, 7 };
-    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 2, 2, 1 };
-    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 15, 18, 13 };
+    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 5, 7 };
+    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 2, 2 };
+    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 15, 18 };
 
     static readonly Vector3[] DebugArenaPoints =
     {

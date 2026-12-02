@@ -38,11 +38,6 @@ MonoBehaviour:
     baseEnemyCount: 7
     enemiesAddedPerDifficulty: 2
     maximumEnemyCount: 18
-  - sceneName: OpenCombatRoom
-    enabled: 1
-    baseEnemyCount: 7
-    enemiesAddedPerDifficulty: 1
-    maximumEnemyCount: 13
   avoidImmediateRepeat: 1
   baseEnemyCount: 2
   enemiesAddedPerVisitedRoom: 1

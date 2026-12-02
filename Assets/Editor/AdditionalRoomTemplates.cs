@@ -43,15 +43,9 @@ public static class AdditionalRoomTemplates
             new(-0.85f, -0.2f), new(-0.65f, 0.2f), new(-0.4f, -0.2f),
             new(-0.15f, 0.2f), new(0.15f, -0.2f), new(0.4f, 0.2f),
             new(0.65f, -0.2f), new(0.85f, 0.2f)),
-        new(
-            "Assets/Scenes/LargeBattleArena.unity",
-            "Assets/Scenes/OpenCombatRoom.unity",
-            new(-0.8f, 0.75f), new(-0.25f, 0.8f), new(0.25f, 0.8f), new(0.8f, 0.75f),
-            new(-0.85f, 0f), new(0.85f, 0f),
-            new(-0.8f, -0.75f), new(-0.25f, -0.8f), new(0.25f, -0.8f), new(0.8f, -0.75f))
     };
 
-    [MenuItem("Tools/Wreckbound/Create Three Room Templates")]
+    [MenuItem("Tools/Wreckbound/Create Room Templates")]
     public static void Create()
     {
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -88,7 +82,7 @@ public static class AdditionalRoomTemplates
         if (!string.IsNullOrEmpty(originalScenePath))
             EditorSceneManager.OpenScene(originalScenePath, OpenSceneMode.Single);
 
-        Debug.Log("ROOM_TEMPLATES_PASS ForkCombatRoom, MediumExploreRoom, and OpenCombatRoom are playable and registered.");
+        Debug.Log("ROOM_TEMPLATES_PASS ForkCombatRoom and MediumExploreRoom are playable and registered.");
     }
 
     [MenuItem("Tools/Wreckbound/Repair Fork Hand HUD")]
