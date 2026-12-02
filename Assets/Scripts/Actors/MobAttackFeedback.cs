@@ -29,9 +29,7 @@ using UnityEngine;
 // baseline, so MobMovement pathing, shove recoil rotation and the Animator (which drives only
 // m_Sprite) are unaffected.
 //
-// NOTE - no RequireComponent: FleshGolem carries MobContactDamage but NO Health, so requiring Health
-// would inject one on every golem and a null Health has to mean "cannot be killed by damage", not
-// "dead". The dependencies are resolved in Awake and reported if absent.
+// Health is optional for contact attackers. Where present, it cancels the attack on death.
 public class MobAttackFeedback : MonoBehaviour
 {
     public enum AttackPhase { Idle, Windup, Strike, Recovery }
@@ -251,8 +249,6 @@ public class MobAttackFeedback : MonoBehaviour
     {
         get
         {
-            // No Health means the mob cannot be killed by damage (some scene mobs, e.g. FleshGolem, have
-            // none) - that is alive, not dead. Only an actual Health at 0 stops the attack.
             bool alive = health == null || health.CurrentHP > 0f;
             return alive && (movement == null || movement.CanAct);
         }

@@ -36953,6 +36953,24 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4457736297717398135, guid: c609d649ee5c39adaa6bafbbce06cfba, type: 3}
   m_PrefabInstance: {fileID: 2141830218}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1667383569304509709
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 01b5d414ce755c3eb45ea3a0f4491432, type: 3}
+--- !u!4 &4504949642216403350 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8666054431351916507, guid: 01b5d414ce755c3eb45ea3a0f4491432, type: 3}
+  m_PrefabInstance: {fileID: 1667383569304509709}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -36973,3 +36991,4 @@ SceneRoots:
   - {fileID: 296273284}
   - {fileID: 569023137}
   - {fileID: 949784761}
+  - {fileID: 4504949642216403350}

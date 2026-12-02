@@ -11,6 +11,7 @@ public class Health : MonoBehaviour
     public event Action Damaged;
     public event Action Died;
     [SerializeField] private bool debugDamageEnabled = false;
+    private HealthFlash flash;
 
     
     void Awake()
@@ -34,7 +35,10 @@ public class Health : MonoBehaviour
     public void Heal(float amount)
     {
         if (currentHP <= 0f || amount <= 0f) return;
+        float previousHP = currentHP;
         currentHP = Mathf.Min(maxHP, currentHP + amount);
+        if (currentHP > previousHP && TryGetComponent<MobMovement>(out _))
+            ShowFlash(new Color(0.2f, 1f, 0.25f));
         HealthChanged?.Invoke(currentHP, maxHP);
     }
 
@@ -51,6 +55,7 @@ public class Health : MonoBehaviour
     public void ResetToFull()
     {
         currentHP = maxHP;
+        if (flash != null) flash.enabled = false;
         HealthChanged?.Invoke(currentHP, maxHP);
     }
 
@@ -66,6 +71,7 @@ public class Health : MonoBehaviour
         }
         currentHP -= amount;
         currentHP = Mathf.Clamp(CurrentHP, 0f, MaxHP);
+        ShowFlash(new Color(1f, 0.08f, 0.06f));
         Debug.Log($"HP: {currentHP}");
         HealthChanged?.Invoke(currentHP, maxHP);
         Damaged?.Invoke();
@@ -74,5 +80,12 @@ public class Health : MonoBehaviour
             Died?.Invoke();
             Debug.Log("YOU DIED");
         }
+    }
+
+    private void ShowFlash(Color color)
+    {
+        if (!isActiveAndEnabled) return;
+        if (flash == null) flash = gameObject.AddComponent<HealthFlash>();
+        flash.Play(color);
     }
 }

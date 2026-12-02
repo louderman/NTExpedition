@@ -22639,6 +22639,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 96ace9274c6fa4e3aa966d05c357b19b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawnPoint
+--- !u!1001 &6649486910632362172
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications: []
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4f91f61c906b55478a88b052f6c472bc, type: 3}
+--- !u!4 &6933988932133104291 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5466748374426098533, guid: 4f91f61c906b55478a88b052f6c472bc, type: 3}
+  m_PrefabInstance: {fileID: 6649486910632362172}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -22658,3 +22676,4 @@ SceneRoots:
   - {fileID: 687792539}
   - {fileID: 900000000}
   - {fileID: 83095685}
+  - {fileID: 6933988932133104291}

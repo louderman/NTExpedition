@@ -15,10 +15,10 @@ public static class MobAttackFeedbackVerification
         // ---- 1. every prefab the random combat-room generator can choose
         var hugger = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mobs/FleshHugger.prefab");
         if (hugger == null) failures.AppendLine("Hugger prefab missing");
-        else VerifyMob(hugger, "FleshHugger.prefab", failures);
+        else VerifyMob(hugger, "FleshHugger.prefab", 50, failures);
         var golem = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mobs/FleshGolem.prefab");
         if (golem == null) failures.AppendLine("Golem prefab missing");
-        else VerifyMob(golem, "FleshGolem.prefab", failures);
+        else VerifyMob(golem, "FleshGolem.prefab", 300, failures);
 
         // ---- 2. both authored and randomly spawned contact attackers need feedback.
         int mobsChecked = 0;
@@ -73,20 +73,12 @@ public static class MobAttackFeedbackVerification
         var contact = AssetDatabase.LoadAssetAtPath<MonoScript>("Assets/Scripts/Actors/MobContactDamage.cs");
         if (contact == null) failures.AppendLine("MobContactDamage.cs missing");
 
-        // ---- 3. a health-less mob (FleshGolem) must not gain a Health just from this card, and must still
-        // have the feedback component wired. This is the case RequireComponent(typeof(Health)) broke.
-        if (golem != null && golem.GetComponent<Health>() != null)
-            failures.AppendLine("FleshGolem gained a Health component; this card must not add one");
-        if (golem != null && golem.GetComponent<MobAttackFeedback>() == null)
-            failures.AppendLine("FleshGolem prefab has no MobAttackFeedback");
-        Debug.Log("MOB_HEALTHLESS_OK generated Golem prefab has feedback without Health");
-
         if (failures.Length > 0)
             throw new System.Exception("MOB_FEEDBACK_ASSETS_RED:\n" + failures);
         Debug.Log($"MOB_FEEDBACK_ASSETS_PASS (both generated prefabs + {mobsChecked} remaining scene-wired mobs)");
     }
 
-    static void VerifyMob(GameObject mob, string label, System.Text.StringBuilder failures)
+    static void VerifyMob(GameObject mob, string label, int expectedMaxHP, System.Text.StringBuilder failures)
     {
         var contact = mob.GetComponent<MobContactDamage>();
         var feedback = mob.GetComponent<MobAttackFeedback>();
@@ -100,7 +92,11 @@ public static class MobAttackFeedbackVerification
         if (contactSerialized.FindProperty("onPlayerDamaged")?.objectReferenceValue == null)
             failures.AppendLine($"{label}: OnPlayerDamaged event is not assigned");
         var health = mob.GetComponent<Health>();
-        if (health != null && health.MaxHP != 50) failures.AppendLine($"{label}: mob maxHP not the shipped 50");
+        if (health == null || health.MaxHP != expectedMaxHP)
+            failures.AppendLine($"{label}: expected Health with {expectedMaxHP} max HP");
+        var death = mob.GetComponent<MobDeath>();
+        if (death == null || new SerializedObject(death).FindProperty("mobDeadSprite")?.objectReferenceValue == null)
+            failures.AppendLine($"{label}: death component or corpse sprite missing");
         var movement = mob.GetComponent<MobMovement>();
         if (movement == null) failures.AppendLine($"{label}: no MobMovement (pathing)");
 

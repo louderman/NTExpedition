@@ -1,0 +1,250 @@
+# Derelict decor sprite attribution
+
+Source fork: https://github.com/PyotrIgn/wizden-space-station-14
+Revision: 66a02010f280749ff5bfc0036539064bd3e16e68
+
+Wreckbound crops multi-frame sheets to a single frame, combines some prop layers,
+assembles and downsamples the derelict nameplate from 16 tiles, and packs them into a
+point-filtered atlas. The art retains its original per-sprite license.
+
+SPRITE SOURCES
+
+burnt1: Decals/burnt.rsi/burnt1.png
+burnt2: Decals/burnt.rsi/burnt2.png
+burnt3: Decals/burnt.rsi/burnt3.png
+burnt4: Decals/burnt.rsi/burnt4.png
+damaged: Decals/dirty.rsi/damaged.png
+dirt: Decals/dirty.rsi/dirt.png
+dirtheavy: Decals/dirty.rsi/dirtheavy.png
+dirtheavy-mono: Decals/dirty.rsi/dirtheavy-mono.png
+dirtlight: Decals/dirty.rsi/dirtlight.png
+dirtmedium: Decals/dirty.rsi/dirtmedium.png
+remains: Decals/dirty.rsi/remains.png
+rust: Decals/dirty.rsi/rust.png
+caution: Decals/markings.rsi/caution.png
+loading_area: Decals/markings.rsi/loading_area.png
+cobweb1: Structures/Decoration/cobweb.rsi/cobweb1.png
+cobweb2: Structures/Decoration/cobweb.rsi/cobweb2.png
+kudzu_11: Objects/Misc/fleshkudzu.rsi/kudzu_11.png
+kudzu_22: Objects/Misc/fleshkudzu.rsi/kudzu_22.png
+metal-1: Objects/Materials/Scrap/generic.rsi/metal-1.png
+metal-2: Objects/Materials/Scrap/generic.rsi/metal-2.png
+metal-3: Objects/Materials/Scrap/generic.rsi/metal-3.png
+junk-airlock-1: Objects/Materials/Scrap/generic.rsi/junk-airlock-1.png
+junk-closet: Objects/Materials/Scrap/generic.rsi/junk-closet.png
+junk-camera: Objects/Materials/Scrap/generic.rsi/junk-camera.png
+junk-fireextinguisher: Objects/Materials/Scrap/generic.rsi/junk-fireextinguisher.png
+junk-intercom-1: Objects/Materials/Scrap/generic.rsi/junk-intercom-1.png
+junk-canister-1: Objects/Materials/Scrap/generic.rsi/junk-canister-1.png
+junk-canister-2: Objects/Materials/Scrap/generic.rsi/junk-canister-2.png
+shard1: Objects/Materials/Shards/shard.rsi/shard1.png
+broken-bottle: Objects/Consumable/TrashDrinks/broken_bottle.rsi/icon.png
+cable: Structures/Power/Cables/lv_cable.rsi/lvcable_10.png
+generator_frame: Objects/Materials/Scrap/generator.rsi/generator_frame.png
+old_generator_plasma: Objects/Materials/Scrap/generator.rsi/old_generator_plasma.png
+machine-frame: Structures/Piping/high_pressure_machine_frame.rsi/frame.png
+generic-crate: Structures/Storage/Crates/generic.rsi/base.png, Structures/Storage/Crates/generic.rsi/closed.png
+open-crate: Structures/Storage/Crates/generic.rsi/base.png, Structures/Storage/Crates/generic.rsi/open.png
+engineering-crate: Structures/Storage/Crates/engineering.rsi/base.png, Structures/Storage/Crates/engineering.rsi/closed.png
+medical-crate: Structures/Storage/Crates/medical.rsi/base.png, Structures/Storage/Crates/medical.rsi/closed.png
+open-closet: Structures/Storage/closet.rsi/generic.png, Structures/Storage/closet.rsi/generic_open.png
+orebox: Structures/Storage/orebox.rsi/orebox.png
+gas-canister: Structures/Storage/canister.rsi/yellow.png
+console: Structures/Machines/computers.rsi/computer.png
+broken-console: Structures/Machines/computers.rsi/broken.png
+server-nopower: Structures/Machines/server.rsi/server-nopower.png
+chair-knocked: Structures/Furniture/chairs.rsi/chair-knocked.png
+stool-knocked: Structures/Furniture/chairs.rsi/stool-knocked.png
+bed: Structures/Furniture/furniture.rsi/bed.png
+rack: Structures/Furniture/furniture.rsi/rack.png
+rollerbed: Structures/Furniture/rollerbeds.rsi/rollerbed.png
+pod-open: Structures/Machines/Medical/cryopod.rsi/pod-open.png
+morgue_open: Structures/Storage/morgue.rsi/morgue_open.png
+rusted-wall: Structures/Walls/solid_rust.rsi/full.png
+cracked-window-5: Structures/Windows/window.rsi/full.png, Structures/Windows/cracks.rsi/DamageOverlay_5.png
+cracked-window-10: Structures/Windows/window.rsi/full.png, Structures/Windows/cracks.rsi/DamageOverlay_10.png
+cracked-window-20: Structures/Windows/window.rsi/full.png, Structures/Windows/cracks.rsi/DamageOverlay_20.png
+broken-power-panel: Structures/Power/apc.rsi/broken.png
+broken-tube-light: Structures/Wallmounts/Lighting/light_tube.rsi/base.png, Structures/Wallmounts/Lighting/light_tube.rsi/broken.png
+dead-emergency-light: Structures/Wallmounts/Lighting/emergency_light.rsi/base.png, Structures/Wallmounts/Lighting/emergency_light.rsi/emergency_light_off.png
+camera-off: Structures/Wallmounts/camera.rsi/camera_off.png
+extinguisher-cabinet: Structures/Wallmounts/extinguisher_cabinet.rsi/frame.png, Structures/Wallmounts/extinguisher_cabinet.rsi/extinguisher_empty.png
+biohazard-sign: Structures/Wallmounts/signs.rsi/biohazard.png
+danger-sign: Structures/Wallmounts/signs.rsi/danger.png
+engine-sign: Structures/Wallmounts/signs.rsi/engine.png
+medbay-sign: Structures/Wallmounts/signs.rsi/medbay.png
+cargo-sign: Structures/Wallmounts/signs.rsi/cargo.png
+bridge-sign: Structures/Wallmounts/signs.rsi/bridge.png
+station-nameplate: Decals/derelictsign.rsi/derelict1.png, Decals/derelictsign.rsi/derelict2.png, Decals/derelictsign.rsi/derelict3.png, Decals/derelictsign.rsi/derelict4.png, Decals/derelictsign.rsi/derelict5.png, Decals/derelictsign.rsi/derelict6.png, Decals/derelictsign.rsi/derelict7.png, Decals/derelictsign.rsi/derelict8.png, Decals/derelictsign.rsi/derelict9.png, Decals/derelictsign.rsi/derelict10.png, Decals/derelictsign.rsi/derelict11.png, Decals/derelictsign.rsi/derelict12.png, Decals/derelictsign.rsi/derelict13.png, Decals/derelictsign.rsi/derelict14.png, Decals/derelictsign.rsi/derelict15.png, Decals/derelictsign.rsi/derelict16.png
+
+ORIGINAL CREDITS AND LICENSES
+
+Decals/burnt.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Decals/burnt.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: From https://github.com/BeeStation/BeeStation-Hornet/blob/master/icons/turf/turf_damage.dmi at f2d6fbdf36aa0951049498cf28e028a38e32fe0b
+
+Decals/derelictsign.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Decals/derelictsign.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from /tg/station at commit 6665eec76c98a4f3f89bebcd10b34b47dcc0b8ae
+
+Decals/dirty.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Decals/dirty.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: tgstation at 606005645d3a14c4439e5ce14785650121b22678, dirtheavy-mono made by github user @Flareguy
+
+Decals/markings.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Decals/markings.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: tgstation at 606005645d3a14c4439e5ce14785650121b22678
+
+Objects/Consumable/TrashDrinks/broken_bottle.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Objects/Consumable/TrashDrinks/broken_bottle.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: https://github.com/discordia-space/CEV-Eris/raw/f7aa28fd4b4d0386c3393d829681ebca526f1d2d/icons/obj/drinks.dmi
+
+Objects/Materials/Scrap/generator.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Objects/Materials/Scrap/generator.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Made by Beck Thompson using assets from https://github.com/Baystation12/Baystation12/blob/caa635edb97c58301ccdc64757eba323b6673cf3/icons/obj/structures/portgen.dmi
+
+Objects/Materials/Scrap/generic.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Objects/Materials/Scrap/generic.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Made by Flareguy & EmoGarbage404 using assets taken from https://github.com/tgstation/tgstation at commit 6665eec76c98a4f3f89bebcd10b34b47dcc0b8ae
+
+Objects/Materials/Shards/shard.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Objects/Materials/Shards/shard.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from cev-eris at https://github.com/discordia-space/CEV-Eris/commit/b5b4edd4e46efc2ee2d3c1ce5aff82d80ddc461e
+
+Objects/Misc/fleshkudzu.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Objects/Misc/fleshkudzu.rsi/meta.json
+  License: CC0-1.0
+  Credit: Created by EmoGarbage404 & tom-leys (github) for space-station-14
+
+Structures/Decoration/cobweb.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Decoration/cobweb.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at https://github.com/tgstation/tgstation/commit/e1142f20f5e4661cb6845cfcf2dd69f864d67432
+
+Structures/Furniture/chairs.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Furniture/chairs.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/11402f6ae62facc2e8bcfa1f8ef5353b26663278, meat.png is CC0-1.0 by EmoGarbage404 (github) for Space Station 14. chair.png and its derrivatives taken from shiptest at commit https://github.com/shiptest-ss13/Shiptest/commit/f761c784812e827960a66cd10aac17ebc6edfac3, palette for chair.png, steel-bench.png and chair-greyscale.png taken from paradise equivalent chairs at commit https://github.com/ParadiseSS13/Paradise/commit/5ce5a66c814c4a60118d24885389357fd0240002, steel by SonicHDC, brass chair.png taken from tgstation at https://github.com/tgstation/tgstation/blob/b7e7779c19b76449c290aaf2150fb93545b1a79a/icons/obj/chairs.dmi, wooden bench by Ko4erga (discord)
+
+Structures/Furniture/furniture.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Furniture/furniture.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/d5cb4288ec5f7cb9fb5b6f6e798f4c64cd82cd09, Taken from vgstation at commit https://github.com/vgstation-coders/vgstation13/commit/9d7ff729b6b89eee0b3d750327f9fbaff4aeb045
+
+Structures/Furniture/rollerbeds.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Furniture/rollerbeds.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from cev-eris at https://github.com/discordia-space/CEV-Eris/commit/59fe5dd2841f47a8abce60eecb9fafad34282bd0, Baystation 12 and AuroraStation
+
+Structures/Machines/Medical/cryopod.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Machines/Medical/cryopod.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: https://github.com/tgstation/tgstation/commit/033d025f53051dc53ece230f486578be6f05f88f
+
+Structures/Machines/computers.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Machines/computers.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/bd6873fd4dd6a61d7e46f1d75cd4d90f64c40894. comm_syndie made by Veritius, based on comm. generic_panel_open made by Errant, commit https://github.com/space-wizards/space-station-14/pull/32273, comms_wizard and wizard_key by ScarKy0
+
+Structures/Machines/server.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Machines/server.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from https://github.com/discordia-space/CEV-Eris/blob/master/icons/obj/machines/excelsior/autolathe.dmi at 40b254106b46981b8ad95ccd5589deb8fa56e765. Variant-research made for Space Station 14 by Nairod(github)
+
+Structures/Piping/high_pressure_machine_frame.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Piping/high_pressure_machine_frame.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Julian Giebel <juliangiebel@live.de>
+
+Structures/Power/Cables/lv_cable.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Power/Cables/lv_cable.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/fcf375d7d9ce6ceed5c7face899725e5655ab640
+
+Structures/Power/apc.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Power/apc.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at commit https://github.com/tgstation/tgstation/commit/9c7d509354ee030300f63c701da63c17928c3b3b and heavily modified by EmoGarbage404 (github)
+
+Structures/Storage/Crates/engineering.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/Crates/engineering.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Created by EmoGarbage404 (github) for Space Station 14.
+
+Structures/Storage/Crates/generic.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/Crates/generic.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Created by EmoGarbage404 (github) for Space Station 14.
+
+Structures/Storage/Crates/medical.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/Crates/medical.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Created by EmoGarbage404 (github) for Space Station 14.
+
+Structures/Storage/canister.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/canister.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Frezon canister modified from tgstation, the rest are taken from tgstation at commit https://github.com/tgstation/tgstation/commit/f8581a636acfc1517611a680b7711a74fc7ef335
+
+Structures/Storage/closet.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/closet.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation, brigmedic locker is a resprited CMO locker by PuroSlavKing (Github), n2 sprites based on fire and emergency sprites
+
+Structures/Storage/morgue.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/morgue.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at https://github.com/tgstation/tgstation/commit/31d88c7454e429a64fbae4a9f7b4aecaf838e9a1
+
+Structures/Storage/orebox.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Storage/orebox.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: tgstation at fb1012102257b7b0a08d861fd2b8ba963c416e93, cut into layers by mirrorcult
+
+Structures/Wallmounts/Lighting/emergency_light.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Wallmounts/Lighting/emergency_light.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: juliang, modified by mirrorcult
+
+Structures/Wallmounts/Lighting/light_tube.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Wallmounts/Lighting/light_tube.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from commit https://github.com/discordia-space/CEV-Eris/blob/2b969adc2dfd3e9621bf3597c5cbffeb3ac8c9f0/icons/obj/lighting.dmi and edited by Ubaser.
+
+Structures/Wallmounts/camera.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Wallmounts/camera.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from /tg/station at https://github.com/tgstation/tgstation/commit/6bfe3b2e4fcbcdac9159dc4f0327a82ddf05ba7bi
+
+Structures/Wallmounts/extinguisher_cabinet.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Wallmounts/extinguisher_cabinet.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from tgstation at https://github.com/tgstation/tgstation/commit/d0d81185f09ca30d3b0856d476544240dba0de53
+
+Structures/Wallmounts/signs.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Wallmounts/signs.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from https://github.com/discordia-space/CEV-Eris at commit 4e0bbe682d0a00192d24708fdb7031008aa03f18 and bee station at commit https://github.com/BeeStation/BeeStation-Hornet/commit/13dd5ac712385642574138f6d7b30eea7c2fab9c, Job signs by EmoGarbage404 (github) with inspiration from yogstation and tgstation, 'direction_exam' and 'direction_icu' made by rosieposieeee (github), 'direction_atmos' made by SlamBamActionman, 'vox' based on sprites taken from vgstation13 at https://github.com/vgstation-coders/vgstation13/blob/e7f005f8b8d3f7d89cbee3b87f76c23f9e951c27/icons/obj/decals.dmi, 'direction_pods' derived by WarPigeon from existing directional signs.
+
+Structures/Walls/solid_rust.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Walls/solid_rust.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from https://github.com/tgstation/tgstation/commit/67a5373b4649937dd63dd94153e05e8506f40a5d and modified.
+
+Structures/Windows/cracks.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Windows/cracks.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from https://github.com/tgstation/tgstation at commit e06b82a7f4b2b09216fb28fd384c95a2e1dc50e5
+
+Structures/Windows/window.rsi
+  Metadata: https://github.com/PyotrIgn/wizden-space-station-14/blob/66a02010f280749ff5bfc0036539064bd3e16e68/Resources/Textures/Structures/Windows/window.rsi/meta.json
+  License: CC-BY-SA-3.0
+  Credit: Taken from vgstation at commit https://github.com/vgstation-coders/vgstation13/raw/99cc2ab62d65a3a7b554dc7b21ff5f57c835f973/icons/turf/walls.dmi and modified by Swept, transparency tweaked by Ubaser.
