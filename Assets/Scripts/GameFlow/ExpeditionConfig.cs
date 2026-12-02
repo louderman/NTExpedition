@@ -7,6 +7,8 @@ public class ExpeditionConfig : ScriptableObject
     public string menuScene = "Main Menu";
     public string loadingScene = "Loading";
     public string firstWorld = "HomeShip";
+    [Tooltip("Seconds the player can spend away from the HomeShip before life support runs out.")]
+    public float awayFromShipTimeSeconds = 300f;
     public int startingScore = 0;
     public string highscoreKey = "NTExpedition.BestScore.v1";
     public float overchargeDuration = 8f;

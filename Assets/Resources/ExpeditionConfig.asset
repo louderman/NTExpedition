@@ -15,13 +15,17 @@ MonoBehaviour:
   menuScene: Main Menu
   loadingScene: Loading
   firstWorld: HomeShip
+  awayFromShipTimeSeconds: 480
   startingScore: 0
   highscoreKey: NTExpedition.BestScore.v1
   overchargeDuration: 8
+  starDuration: 12
+  invincibleDuration: 2
   speedMultiplier: 1.5
   damageMultiplier: 2
   repairAmount: 40
   pickupEmergenceSeconds: 0.45
+  pickupLifetimeSeconds: 14
   music: {fileID: 8300000, guid: 4b58db19721bf5ca19cb685ba808278b, type: 3}
   spawnSound: {fileID: 8300000, guid: f96f7420438c255cc8806c34e6a57f25, type: 3}
   pickupSound: {fileID: 8300000, guid: 0a185140f049273589a0446a0ea77faa, type: 3}

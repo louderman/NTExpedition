@@ -4,6 +4,8 @@ public static class RoomRunState
 {
     public static string LastRoomScene { get; private set; }
     public static int RoomsVisited { get; private set; }
+    public static bool AwayTimerStarted { get; private set; }
+    public static float AwayTimeRemaining { get; private set; }
 
     private static string pendingRoomScene;
     private static int pendingEnemyCount;
@@ -12,6 +14,25 @@ public static class RoomRunState
     static void InitializeForPlaySession()
     {
         Reset();
+    }
+
+    public static void StartAwayTimer(float seconds)
+    {
+        if (AwayTimerStarted) return;
+        AwayTimeRemaining = Mathf.Max(0f, seconds);
+        AwayTimerStarted = true;
+    }
+
+    public static void ResetAwayTimer()
+    {
+        AwayTimerStarted = false;
+        AwayTimeRemaining = 0f;
+    }
+
+    public static void TickAwayTimer(float deltaTime, bool paused)
+    {
+        if (!AwayTimerStarted || paused || deltaTime <= 0f || AwayTimeRemaining <= 0f) return;
+        AwayTimeRemaining = Mathf.Max(0f, AwayTimeRemaining - deltaTime);
     }
 
     public static void PrepareRoom(string sceneName, int enemyCount)
@@ -42,5 +63,7 @@ public static class RoomRunState
         RoomsVisited = 0;
         pendingRoomScene = null;
         pendingEnemyCount = 0;
+        AwayTimerStarted = false;
+        AwayTimeRemaining = 0f;
     }
 }
