@@ -82,7 +82,7 @@ public class ExpeditionFlow : MonoBehaviour
             }
 
             int secondsLeft = Mathf.CeilToInt(RoomRunState.AwayTimeRemaining);
-            string timerLine = $"O2 {secondsLeft / 60:00}:{secondsLeft % 60:00}" + (aboardShip ? " (PAUSED)" : "");
+            string timerLine = $"O2 Remaining: {secondsLeft / 60:00}:{secondsLeft % 60:00}" + (aboardShip ? " (PAUSED)" : "");
             // Dan's call (2026-11-24): the keyboard/mouse control prompt ("WASD move  ·  ...  ·  Esc pause") is
             // gone from the in-game HUD. The status line keeps only what it is for: which world is running and
             // the player's suit state. The bindings themselves are untouched - this was only ever the prompt.
