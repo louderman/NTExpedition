@@ -114,6 +114,25 @@ public class ProximityAirlock : MonoBehaviour
     private float _frameTimer;
     private float _closeTimer;
     private bool gateConfigured;
+    private bool locked;
+
+    /// <summary>Whether this door is deliberately sealed regardless of nearby sensors.</summary>
+    public bool IsLocked { get { return locked; } }
+
+    /// <summary>Seal an exterior exit unless it is part of an actively built docking connection.</summary>
+    public void SetLocked(bool value)
+    {
+        locked = value;
+        if (locked)
+        {
+            _closeTimer = 0f;
+            SetStateImmediate(DoorState.Closed);
+        }
+        else if (gateConfigured)
+        {
+            closedCollider.enabled = GateBlocking(State);
+        }
+    }
 
     /// <summary>The distance actually used before the door opens. Never smaller than what the player's own body
     /// can physically reach, so a closed door can always be opened by walking at it.</summary>
@@ -220,6 +239,13 @@ public class ProximityAirlock : MonoBehaviour
     {
         RefreshSensors();
         UpdateDistances();
+
+        if (locked)
+        {
+            if (State != DoorState.Closed) SetStateImmediate(DoorState.Closed);
+            if (closedCollider != null) closedCollider.enabled = true;
+            return;
+        }
 
         switch (State)
         {

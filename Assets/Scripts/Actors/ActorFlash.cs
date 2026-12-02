@@ -4,6 +4,7 @@ using UnityEngine;
 public class ActorFlash : MonoBehaviour
 {
     [SerializeField] SpriteRenderer[] spriteRenderers;
+    internal SpriteRenderer[] SpriteRenderers => spriteRenderers;
     [SerializeField] float pulseSpeed;
     private WeaponController weaponController;
     // A MaterialPropertyBlock cannot be constructed in a field initializer (Unity throws
