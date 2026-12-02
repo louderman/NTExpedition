@@ -23,6 +23,12 @@ public static class RoomRunState
         AwayTimerStarted = true;
     }
 
+    public static void ResetAwayTimer()
+    {
+        AwayTimerStarted = false;
+        AwayTimeRemaining = 0f;
+    }
+
     public static void TickAwayTimer(float deltaTime, bool paused)
     {
         if (!AwayTimerStarted || paused || deltaTime <= 0f || AwayTimeRemaining <= 0f) return;
