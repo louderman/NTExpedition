@@ -165,14 +165,14 @@ public class ExpeditionMenu : MonoBehaviour
         Select(paused ? pause.firstSelection : null);
     }
 
-    public void ShowGameOver(int score, int best)
+    public void ShowGameOver(int score, int best, string deathCause)
     {
         ClearModals();
         current.Show(false);
         gameplay.Show(false);
         pause.Show(false);
         current = gameOver;
-        resultText.text = $"Score  {score}\nBest score  {best}";
+        resultText.text = $"Score  {score}\nBest score  {best}\nCause  {deathCause}";
         gameOver.Show(true);
         gameOver.EnableInput(true);
         Select(gameOver.firstSelection);

@@ -44,6 +44,7 @@ public class ExpeditionFlow : MonoBehaviour
         if (bestScore != null) bestScore.SetValue(PlayerPrefs.GetInt(SaveKey, 0));
         if (runScore != null) runScore.ValueChanged += OnRunScoreChanged;
         if (menu != null) menu.Initialize(this);
+        if (screen == Screen.World) EnsureAwayTimerStarted();
     }
 
     void OnDestroy()
@@ -58,7 +59,19 @@ public class ExpeditionFlow : MonoBehaviour
             if (menu != null && menu.HandleEscape()) return;
             if (!IsGameOver) TogglePause();
         }
-        if (screen != Screen.World) return;
+        if (screen != Screen.World || IsGameOver) return;
+
+        EnsureAwayTimerStarted();
+        bool aboardShip = player != null && HomeShipStaging.Instance != null &&
+            HomeShipStaging.Instance.ContainsPoint(player.transform.position);
+        bool timerPaused = aboardShip || IsPaused || modalOpen || navigating;
+        RoomRunState.TickAwayTimer(Time.deltaTime, timerPaused);
+        if (RoomRunState.AwayTimerStarted && RoomRunState.AwayTimeRemaining <= 0f)
+        {
+            EndRun("Life support ran out");
+            return;
+        }
+
         if (menu != null && player != null)
         {
             string buffLine = "Suit ready";
@@ -68,11 +81,19 @@ public class ExpeditionFlow : MonoBehaviour
                 else if (buffs.IsOvercharged) buffLine = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
             }
 
+            int secondsLeft = Mathf.CeilToInt(RoomRunState.AwayTimeRemaining);
+            string timerLine = $"O2 {secondsLeft / 60:00}:{secondsLeft % 60:00}" + (aboardShip ? " (PAUSED)" : "");
             // Dan's call (2026-11-24): the keyboard/mouse control prompt ("WASD move  ·  ...  ·  Esc pause") is
             // gone from the in-game HUD. The status line keeps only what it is for: which world is running and
             // the player's suit state. The bindings themselves are untouched - this was only ever the prompt.
-            menu.SetStatus(SceneManager.GetActiveScene().name + "  |  " + buffLine);
+            menu.SetStatus(SceneManager.GetActiveScene().name + "  |  " + buffLine + "  |  " + timerLine);
         }
+    }
+
+    void EnsureAwayTimerStarted()
+    {
+        float duration = config != null ? config.awayFromShipTimeSeconds : 300f;
+        RoomRunState.StartAwayTimer(duration);
     }
 
     // Real disk persistence for the best score only; the current run score is ScriptableObject data.
@@ -125,7 +146,7 @@ public class ExpeditionFlow : MonoBehaviour
     }
 
     // Response for the OnPlayerDied SimpleGameEventListener.
-    public void HandlePlayerDied() { EndRun(); }
+    public void HandlePlayerDied() { EndRun("Killed by a mob"); }
 
     public void TogglePause()
     {
@@ -153,7 +174,7 @@ public class ExpeditionFlow : MonoBehaviour
         SetPlayerInput(!blocked);
     }
 
-    public void EndRun()
+    public void EndRun(string deathCause = "Killed by a mob")
     {
         if (IsGameOver) return;
         IsGameOver = true;
@@ -162,7 +183,7 @@ public class ExpeditionFlow : MonoBehaviour
         PlayEffect(config != null ? config.gameOverSound : null);
         int score = runScore != null ? runScore.Value : 0;
         int best = bestScore != null ? bestScore.Value : 0;
-        if (menu != null) menu.ShowGameOver(score, best);
+        if (menu != null) menu.ShowGameOver(score, best, deathCause);
         SetPlayerInput(false);
         Time.timeScale = 0f;
     }

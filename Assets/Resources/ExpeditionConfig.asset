@@ -15,6 +15,7 @@ MonoBehaviour:
   menuScene: Main Menu
   loadingScene: Loading
   firstWorld: HomeShip
+  awayFromShipTimeSeconds: 300
   startingScore: 0
   highscoreKey: NTExpedition.BestScore.v1
   overchargeDuration: 8
