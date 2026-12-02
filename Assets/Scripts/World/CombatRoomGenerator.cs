@@ -9,18 +9,22 @@ public class CombatRoomGenerator : MonoBehaviour
     [SerializeField] private GameObject player;
     [SerializeField] private Transform spawnPointRoot;
     [SerializeField] private Transform spawnedEnemyParent;
-    [Tooltip("An entry is chosen at random for every spawn. Duplicate a prefab in this list to give it more weight.")]
+    [Tooltip("One prefab is chosen independently for every enemy spawn.")]
     [SerializeField] private List<GameObject> enemyPrefabs = new();
+    [Tooltip("Relative selection weight for the prefab at the same index. Missing entries default to weight 1.")]
+    [SerializeField] private List<float> enemyWeights = new();
     private Tilemap navigationFloor;
 
     public void Configure(RoomGenerationConfig roomConfig, GameObject targetPlayer,
-        Transform pointRoot, Transform enemyParent, IEnumerable<GameObject> prefabs)
+        Transform pointRoot, Transform enemyParent, IEnumerable<GameObject> prefabs,
+        IEnumerable<float> weights = null)
     {
         config = roomConfig;
         player = targetPlayer;
         spawnPointRoot = pointRoot;
         spawnedEnemyParent = enemyParent;
         enemyPrefabs = new List<GameObject>(prefabs);
+        enemyWeights = weights != null ? new List<float>(weights) : new List<float>();
     }
 
     void Start()
@@ -71,7 +75,7 @@ public class CombatRoomGenerator : MonoBehaviour
 
         for (int i = 0; i < spawnCount; i++)
         {
-            GameObject prefab = enemyPrefabs[Random.Range(0, enemyPrefabs.Count)];
+            GameObject prefab = ChooseEnemyPrefab();
             if (prefab == null) continue;
 
             Transform point = availablePoints[i].transform;
@@ -84,6 +88,37 @@ public class CombatRoomGenerator : MonoBehaviour
             }
             else Debug.LogWarning($"Spawned enemy {enemy.name} has no MobMovement component.", enemy);
         }
+    }
+
+    GameObject ChooseEnemyPrefab()
+    {
+        float total = 0f;
+        for (int i = 0; i < enemyPrefabs.Count; i++)
+            if (enemyPrefabs[i] != null) total += WeightAt(i);
+
+        if (total <= 0f)
+        {
+            Debug.LogError("Combat room generator has no enemy prefab with a positive weight.", this);
+            return null;
+        }
+
+        float pick = Random.value * total;
+        GameObject fallback = null;
+        for (int i = 0; i < enemyPrefabs.Count; i++)
+        {
+            GameObject prefab = enemyPrefabs[i];
+            float weight = WeightAt(i);
+            if (prefab == null || weight <= 0f) continue;
+            fallback = prefab;
+            pick -= weight;
+            if (pick <= 0f) return prefab;
+        }
+        return fallback;
+    }
+
+    float WeightAt(int index)
+    {
+        return index < enemyWeights.Count ? Mathf.Max(0f, enemyWeights[index]) : 1f;
     }
 
     static void Shuffle<T>(IList<T> items)
