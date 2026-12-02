@@ -19,35 +19,41 @@ MonoBehaviour:
     note: spawn room, guaranteed coverage
     minRolls: 1
     maxRolls: 1
-    guaranteedCoverage: 1
+    spawnChance: 0.45
+    guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -11.5, y: 6.5}
     note: inner north room
     minRolls: 1
-    maxRolls: 2
+    maxRolls: 1
+    spawnChance: 0.45
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: 6.5, y: 12.5}
     note: north ring corridor
     minRolls: 1
-    maxRolls: 2
+    maxRolls: 1
+    spawnChance: 0.45
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: 17.5, y: -0.5}
     note: east hall
     minRolls: 1
-    maxRolls: 2
+    maxRolls: 1
+    spawnChance: 0.45
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -22.5, y: -0.5}
     note: central hall
     minRolls: 1
-    maxRolls: 2
+    maxRolls: 1
+    spawnChance: 0.45
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}
   - position: {x: -42.5, y: 1.5}
     note: far west chamber
     minRolls: 1
-    maxRolls: 2
+    maxRolls: 1
+    spawnChance: 0.45
     guaranteedCoverage: 0
     poolOverride: {fileID: 0}

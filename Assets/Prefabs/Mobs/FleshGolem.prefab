@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 3120391535906824040}
   - component: {fileID: 729871268045607449}
   - component: {fileID: 729871268045607450}
+  - component: {fileID: 729871268045607451}
+  - component: {fileID: 729871268045607452}
   m_Layer: 0
   m_Name: FleshGolem
   m_TagString: FleshGolem
@@ -174,6 +176,35 @@ MonoBehaviour:
   - {fileID: 8300000, guid: f8d4c19bc844a9a4a41880560fea8bb9, type: 3}
   swingVolume: 0.45
   impactVolume: 0.8
+--- !u!114 &729871268045607451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3291428769164681841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c472e637e6253710a06f9880705f7cc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Health
+  maxHP: 300
+  debugDamageEnabled: 0
+--- !u!114 &729871268045607452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3291428769164681841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dda880944d9064e79f18354f97e5a2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MobDeath
+  mobDeadSprite: {fileID: 3604192591476135790, guid: c1621f2cdf3103d44a12351961f1c97e, type: 3}
+  deathReward: 5
+  runScore: {fileID: 11400000, guid: 65708fe701a41d268aef3fcf3824313e, type: 2}
 --- !u!1 &3710556480891885388
 GameObject:
   m_ObjectHideFlags: 0

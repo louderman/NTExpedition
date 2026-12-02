@@ -32,7 +32,7 @@ public class MobDeath : MonoBehaviour
         mobHealth.Died -= OnDeath;
     }
 
-    // AI-assisted: only Huggers receive this wiring; Golems keep their existing death behavior.
+    // AI-assisted: the legacy spawner only respawns Huggers.
     public void ConfigureHugger(MobSpawner spawner, int reward)
     {
         huggerSpawner = spawner;

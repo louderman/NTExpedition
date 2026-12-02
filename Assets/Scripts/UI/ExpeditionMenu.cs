@@ -215,10 +215,16 @@ public class ExpeditionMenu : MonoBehaviour
         action?.Invoke();
     }
 
-    public void RequestQuit() => Confirm("QUIT GAME?",
-        flow.screen == ExpeditionFlow.Screen.World && !flow.IsGameOver
-            ? "Your current expedition will be lost." : "Close Wreckbound?",
-        "Quit", flow.Quit);
+    public void RequestQuit()
+    {
+        if (flow.screen == ExpeditionFlow.Screen.World)
+        {
+            Confirm("END EXPEDITION?", "Your current expedition will be lost.",
+                "Main menu", flow.ReturnToMenu);
+            return;
+        }
+        Confirm("QUIT GAME?", "Close Wreckbound?", "Quit", flow.Quit);
+    }
 
     public void RequestRestart()
     {

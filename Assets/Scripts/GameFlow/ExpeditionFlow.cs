@@ -114,7 +114,19 @@ public class ExpeditionFlow : MonoBehaviour
     }
 
     public void ContinueToWorld() { Navigate(config.firstWorld); }
-    public void ReturnToMenu() { Navigate(config.menuScene); }
+    public void ReturnToMenu()
+    {
+        if (navigating) return;
+        RoomRunState.Reset();
+        if (runScore != null) runScore.ResetToDefault();
+        IsPaused = false;
+        IsGameOver = false;
+        modalOpen = false;
+        Time.timeScale = 1f;
+        PlayerLoadoutCarry.AbandonExpedition();
+        HomeShipStaging.EndExpedition();
+        Navigate(config.menuScene);
+    }
 
     public void ResetBestScore()
     {

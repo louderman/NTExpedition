@@ -10,6 +10,8 @@ public static class RandomRoomSetup
     const string ConfigPath = "Assets/Resources/RoomGenerationConfig.asset";
     const string HuggerPath = "Assets/Prefabs/Mobs/FleshHugger.prefab";
     const string GolemPath = "Assets/Prefabs/Mobs/FleshGolem.prefab";
+    const string ShellbackPath = "Assets/Prefabs/Mobs/Shellback.prefab";
+    const string BroodTenderPath = "Assets/Prefabs/Mobs/BroodTender.prefab";
     const string DamageEventPath = "Assets/Data/Events/OnPlayerDamaged.asset";
     const string SwingClipPath = "Assets/Audio/SS14/Melee/punchmiss.ogg";
     static readonly string[] ImpactClipPaths =
@@ -29,8 +31,9 @@ public static class RandomRoomSetup
         "Assets/Scenes/OpenCombatRoom.unity"
     };
 
-    static readonly int[] RoomBaseEnemyCounts = { 2, 4, 8, 3, 5, 7 };
-    static readonly int[] RoomMaximumEnemyCounts = { 8, 11, 14, 7, 10, 13 };
+    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 5, 7, 7 };
+    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 2, 2, 1 };
+    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 15, 18, 13 };
 
     static readonly Vector3[] DebugArenaPoints =
     {
@@ -49,7 +52,8 @@ public static class RandomRoomSetup
         ConfigureGolemPrefab();
         ConfigureHomeShip(config);
         foreach (string scenePath in RoomScenePaths)
-            ConfigureCombatRoom(scenePath, config);
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) != null)
+                ConfigureCombatRoom(scenePath, config);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -93,7 +97,7 @@ public static class RandomRoomSetup
             room.FindPropertyRelative("sceneName").stringValue = sceneName;
             room.FindPropertyRelative("enabled").boolValue = true;
             room.FindPropertyRelative("baseEnemyCount").intValue = RoomBaseEnemyCounts[i];
-            room.FindPropertyRelative("enemiesAddedPerDifficulty").intValue = 1;
+            room.FindPropertyRelative("enemiesAddedPerDifficulty").intValue = RoomEnemyGrowthRates[i];
             room.FindPropertyRelative("maximumEnemyCount").intValue = RoomMaximumEnemyCounts[i];
         }
         if (created)
@@ -166,9 +170,9 @@ public static class RandomRoomSetup
         }
 
         Transform spawnPointRoot = generator.transform.Find("SpawnPoints");
-        GameObject hugger = AssetDatabase.LoadAssetAtPath<GameObject>(HuggerPath);
-        GameObject golem = AssetDatabase.LoadAssetAtPath<GameObject>(GolemPath);
-        generator.Configure(config, player, spawnPointRoot, enemies.transform, new[] { hugger, golem });
+        var prefabs = new[] { HuggerPath, GolemPath, ShellbackPath, BroodTenderPath }
+            .Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path));
+        generator.Configure(config, player, spawnPointRoot, enemies.transform, prefabs);
         EditorUtility.SetDirty(generator);
         EditorSceneManager.SaveScene(scene);
     }

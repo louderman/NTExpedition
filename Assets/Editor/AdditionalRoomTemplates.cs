@@ -8,6 +8,11 @@ using UnityEngine.SceneManagement;
 
 public static class AdditionalRoomTemplates
 {
+    const string ForkScenePath = "Assets/Scenes/ForkCombatRoom.unity";
+    const string HudReferenceScenePath = "Assets/Scenes/LargeBattleArena.unity";
+    const string LeftStatusBarName = "LeftHandStatusBar";
+    const string RightStatusBarName = "RightHandStatusBar";
+
     sealed class TemplateSpec
     {
         public readonly string Source;
@@ -86,6 +91,44 @@ public static class AdditionalRoomTemplates
         Debug.Log("ROOM_TEMPLATES_PASS ForkCombatRoom, MediumExploreRoom, and OpenCombatRoom are playable and registered.");
     }
 
+    [MenuItem("Tools/Wreckbound/Repair Fork Hand HUD")]
+    public static void RepairForkHud()
+    {
+        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return;
+
+        string originalScenePath = SceneManager.GetActiveScene().path;
+        Scene reference = EditorSceneManager.OpenScene(HudReferenceScenePath, OpenSceneMode.Single);
+        GameObject leftTemplate = FindSceneObject(reference, LeftStatusBarName);
+        GameObject rightTemplate = FindSceneObject(reference, RightStatusBarName);
+        if (leftTemplate == null || rightTemplate == null)
+            throw new InvalidOperationException("The reference HUD is missing one or both hand status bars");
+
+        Scene fork = EditorSceneManager.OpenScene(ForkScenePath, OpenSceneMode.Additive);
+        HandUI handUi = UnityEngine.Object.FindObjectsByType<HandUI>(FindObjectsInactive.Include)
+            .FirstOrDefault(item => item.gameObject.scene == fork);
+        if (handUi == null || handUi.LeftSlot == null || handUi.RightSlot == null)
+            throw new InvalidOperationException("ForkCombatRoom is missing its HandUI or hand slots");
+        Transform hudParent = handUi.LeftSlot.rectTransform.parent;
+        if (hudParent == null || handUi.RightSlot.rectTransform.parent != hudParent)
+            throw new InvalidOperationException("ForkCombatRoom hand slots do not share one HUD parent");
+
+        ReplaceHudBar(leftTemplate, hudParent, fork, LeftStatusBarName);
+        ReplaceHudBar(rightTemplate, hudParent, fork, RightStatusBarName);
+        var failures = new System.Text.StringBuilder();
+        VerifyForkHandHud(fork, failures);
+        if (failures.Length > 0)
+            throw new InvalidOperationException("FORK_HAND_HUD_RED:\n" + failures);
+        EditorSceneManager.MarkSceneDirty(fork);
+        EditorSceneManager.SaveScene(fork);
+        EditorSceneManager.CloseScene(fork, true);
+
+        if (!string.IsNullOrEmpty(originalScenePath) && originalScenePath != HudReferenceScenePath)
+            EditorSceneManager.OpenScene(originalScenePath, OpenSceneMode.Single);
+        AssetDatabase.SaveAssets();
+        Debug.Log("FORK_HAND_HUD_REPAIRED left/right item-name bars restored beside the weapon slots");
+    }
+
     [MenuItem("Tools/Wreckbound/Verify Room Templates")]
     public static void Verify()
     {
@@ -140,6 +183,7 @@ public static class AdditionalRoomTemplates
             {
                 VerifyForkManualEnemies(scene, failures);
                 VerifyForkNavigation(scene, spawnRoot, failures);
+                VerifyForkHandHud(scene, failures);
             }
             else if (sceneName == "MediumExploreRoom")
             {
@@ -149,12 +193,15 @@ public static class AdditionalRoomTemplates
             var serialized = new SerializedObject(generator);
             var prefabs = serialized.FindProperty("enemyPrefabs");
             if (prefabs == null || prefabs.arraySize < 2)
-                failures.AppendLine($"{sceneName}: generator does not contain both enemy prefabs");
+                failures.AppendLine($"{sceneName}: generator has fewer than two enemy prefabs");
             else
                 for (int i = 0; i < prefabs.arraySize; i++)
                 {
                     GameObject prefab = prefabs.GetArrayElementAtIndex(i).objectReferenceValue as GameObject;
-                    if (prefab == null || prefab.GetComponent<MobAttackFeedback>() == null)
+                    if (prefab == null)
+                        failures.AppendLine($"{sceneName}: enemy prefab {i} is empty");
+                    else if (prefab.GetComponent<MobContactDamage>() != null &&
+                        prefab.GetComponent<MobAttackFeedback>() == null)
                         failures.AppendLine($"{sceneName}: enemy prefab {i} is missing MobAttackFeedback");
                 }
         }
@@ -216,6 +263,43 @@ public static class AdditionalRoomTemplates
     static bool HasSceneComponent<T>(Scene scene) where T : Component =>
         UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include)
             .Any(item => item.gameObject.scene == scene);
+
+    static GameObject FindSceneObject(Scene scene, string name)
+    {
+        foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                if (child.name == name) return child.gameObject;
+        return null;
+    }
+
+    static void ReplaceHudBar(GameObject template, Transform parent, Scene target, string name)
+    {
+        Transform existing = parent.Find(name);
+        if (existing != null) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+        GameObject clone = UnityEngine.Object.Instantiate(template);
+        clone.name = name;
+        clone.transform.SetParent(null, false);
+        SceneManager.MoveGameObjectToScene(clone, target);
+        clone.transform.SetParent(parent, false);
+        clone.transform.SetAsLastSibling();
+    }
+
+    static void VerifyForkHandHud(Scene scene, System.Text.StringBuilder failures)
+    {
+        HandUI handUi = UnityEngine.Object.FindObjectsByType<HandUI>(FindObjectsInactive.Include)
+            .FirstOrDefault(item => item.gameObject.scene == scene);
+        if (handUi == null || handUi.LeftSlot == null || handUi.RightSlot == null) return;
+        Transform parent = handUi.LeftSlot.rectTransform.parent;
+        RectTransform left = parent != null ? parent.Find(LeftStatusBarName) as RectTransform : null;
+        RectTransform right = parent != null ? parent.Find(RightStatusBarName) as RectTransform : null;
+        if (left == null) failures.AppendLine("ForkCombatRoom: left hand item-name bar is missing");
+        if (right == null) failures.AppendLine("ForkCombatRoom: right hand item-name bar is missing");
+        if (left != null && left.anchoredPosition.x >= handUi.LeftSlot.rectTransform.anchoredPosition.x)
+            failures.AppendLine("ForkCombatRoom: left hand item-name bar is not left of its weapon slot");
+        if (right != null && right.anchoredPosition.x <= handUi.RightSlot.rectTransform.anchoredPosition.x)
+            failures.AppendLine("ForkCombatRoom: right hand item-name bar is not right of its weapon slot");
+    }
 
     static void VerifyMediumExploreLoot(Scene scene, System.Text.StringBuilder failures)
     {

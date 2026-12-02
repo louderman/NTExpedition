@@ -59,6 +59,15 @@ public static class PlayerLoadoutCarry
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
+    /// <summary>Discards any objects parked between scenes when the player abandons the current expedition.</summary>
+    public static void AbandonExpedition()
+    {
+        for (int i = 0; i < inTransit.Count; i++)
+            if (inTransit[i].Instance != null) Object.Destroy(inTransit[i].Instance.gameObject);
+        inTransit.Clear();
+        hasPendingActiveHand = false;
+    }
+
     // ScenePortal calls this immediately before LoadSceneAsync: the outgoing scene still owns the items here.
     public static void Capture(HandSystem hands, InventoryContainer storage)
     {

@@ -94,6 +94,23 @@ public class HomeShipStaging : MonoBehaviour
         Debug.Log(LogTag + " traveller online (persistent HomeShip, off-map staging per exploration map)");
     }
 
+    /// <summary>Ends the travelling-ship session when an expedition is abandoned for the main menu.</summary>
+    public static void EndExpedition()
+    {
+        HomeShipStaging current = Instance;
+        if (current == null) return;
+
+        SceneManager.sceneLoaded -= current.OnSceneLoaded;
+        if (subscribedHandler != null && ReferenceEquals(subscribedHandler.Target, current))
+        {
+            SceneManager.sceneLoaded -= subscribedHandler;
+            subscribedHandler = null;
+        }
+        Instance = null;
+        if (current.shipRoot != null) Object.Destroy(current.shipRoot.gameObject);
+        Object.Destroy(current.gameObject);
+    }
+
     // The exact delegate this class subscribed with. Holding it lets teardown (and a later session's Init) remove
     // the subscription by identity, which a destroyed instance can still match.
     static UnityEngine.Events.UnityAction<Scene, LoadSceneMode> subscribedHandler;
@@ -140,6 +157,29 @@ public class HomeShipStaging : MonoBehaviour
         return true;
     }
 
+    // Only a port explicitly paired by the current room-generation docking result may open to space.
+    // In the standalone hub, and on generic/undocked placements, every authored exterior exit stays sealed.
+    void LockExteriorExits(List<ProximityAirlock> allowedDockingPorts)
+    {
+        if (shipRoot == null) return;
+        var all = shipRoot.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            var t = all[i];
+            if (t == null || !t.name.StartsWith("AirlockExternal")) continue;
+            var door = t.GetComponent<ProximityAirlock>();
+            if (door == null) door = t.gameObject.AddComponent<ProximityAirlock>();
+            door.panel = t.GetComponentInChildren<SpriteRenderer>(true);
+            door.passageAlongLocalY = false;
+            door.ConfigureGate();
+            bool allowed = false;
+            if (allowedDockingPorts != null)
+                for (int j = 0; j < allowedDockingPorts.Count; j++)
+                    if (allowedDockingPorts[j] == door) { allowed = true; break; }
+            door.SetLocked(!allowed);
+        }
+    }
+
     // ------------------------------------------------------------------ hub
     void EnterHub(Scene scene)
     {
@@ -160,6 +200,7 @@ public class HomeShipStaging : MonoBehaviour
                       " freshly authored ship object(s); the persistent ship stays (cargo aboard: " + AboardCount() + ")");
         }
         shipRoot.SetPositionAndRotation(hubAnchor, Quaternion.identity);
+        LockExteriorExits(null);
         Physics2D.SyncTransforms();
     }
 
@@ -428,6 +469,7 @@ public class HomeShipStaging : MonoBehaviour
 
         // Three side-by-side station airlock doors in the marked wall, lined up with the shuttle's docking ports.
         if (docked) BuildStationDocking(best, wall);
+        LockExteriorExits(docked ? dockingDoors : null);
 
         int overlaps = CountAuthoredCellsInside(wall, Cells(wall), Cells(floor), best.root);
         var world = CargoRectWorld();

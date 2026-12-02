@@ -14,6 +14,7 @@ public class MobMovement : MonoBehaviour
     private Quaternion uprightRotation;
     [SerializeField] private SpriteRenderer mobRenderer;                                                                                                                                          
     [SerializeField] private Sprite[] mobSprites;
+    [SerializeField] private Sprite[] windupSprites;
     [SerializeField] private GameObject protagObject;
     [SerializeField] private Animator mobAnimator;
     [SerializeField] private Rigidbody2D mobBody;
@@ -28,6 +29,9 @@ public class MobMovement : MonoBehaviour
     public bool CanAct => isActiveAndEnabled && !isStunned && !isRecoiling;
     public Transform Target => protagObject != null ? protagObject.transform : null;
     public bool HoldPosition { get; set; }
+    // A zero attack velocity holds the current facing as well as the position.
+    internal Vector2? AttackVelocity { get; set; }
+    internal Vector2? SupportDestination { get; set; }
     public event Action Interrupted;
     private GridPathfinder pathfinder;
     private Collider2D bodyCollider;
@@ -35,6 +39,16 @@ public class MobMovement : MonoBehaviour
     private int waypoint;
     private float nextPathTime;
     private enum Facing { South, North, East, West };
+    private Facing facing;
+    private bool windingUp;
+
+    internal Vector2 FacingDirection => facing switch
+    {
+        Facing.North => Vector2.up,
+        Facing.East => Vector2.right,
+        Facing.West => Vector2.left,
+        _ => Vector2.down
+    };
     void Awake()
     {
         bodyCollider = GetComponent<Collider2D>();
@@ -60,6 +74,8 @@ public class MobMovement : MonoBehaviour
         protagObject = target;
         IsAggroed = false;
         HoldPosition = false;
+        AttackVelocity = null;
+        SupportDestination = null;
         path.Clear();
         nextPathTime = 0f;
     }
@@ -82,57 +98,30 @@ public class MobMovement : MonoBehaviour
 
     public void FaceTarget()
     {
-        if (Target != null) ProcessFacing(Target.position - transform.position);
+        if (Target != null) Face(Target.position - transform.position);
     }
 
-    void ProcessFacing(Vector3 toTarget)
+    internal void Face(Vector2 direction)
     {
-        if (Mathf.Abs(toTarget.x) > Mathf.Abs(toTarget.y)) // check horizontal
-        {
-            if(toTarget.x >= 0)
-            {
-                DisplayFacing(Facing.East);
-            }
-            else
-            {
-                DisplayFacing(Facing.West);
-            }
-        }
-        else
-        {
-            if(toTarget.y >= 0)
-            {
-                DisplayFacing(Facing.North);
-            }
-            else
-            {
-                DisplayFacing(Facing.South);
-            }
-        }
-
+        facing = Mathf.Abs(direction.x) > Mathf.Abs(direction.y)
+            ? (direction.x >= 0f ? Facing.East : Facing.West)
+            : (direction.y >= 0f ? Facing.North : Facing.South);
+        DisplayFacing();
     }
 
-
-    void DisplayFacing(Facing face)
+    internal void SetWindup(bool active)
     {
-        if(mobAnimator != null)
-        {
-            if(!directionless)
-            {
-                int index = (int) face;
-                mobAnimator.SetInteger("Facing", index);
-            }
-        }
-        else
-        {
-            // fallback to static sprite handling
-            if(!directionless)
-            {
-                int index = (int) face;
-                mobRenderer.sprite = mobSprites[index];
-            }
-        }
-        
+        if (windingUp == active) return;
+        windingUp = active;
+        if (enabled) DisplayFacing();
+    }
+
+    void DisplayFacing()
+    {
+        if (directionless) return;
+        int index = (int)facing;
+        if (mobAnimator != null) mobAnimator.SetInteger("Facing", index);
+        else mobRenderer.sprite = windingUp ? windupSprites[index] : mobSprites[index];
     }
 
     void FixedUpdate()
@@ -156,6 +145,15 @@ public class MobMovement : MonoBehaviour
             mobBody.linearVelocity = Vector2.zero;
             return;
         }
+        if (AttackVelocity is Vector2 attackVelocity)
+        {
+            Vector2 center = bodyCollider.bounds.center;
+            Vector2 stepEnd = center + attackVelocity * Time.fixedDeltaTime;
+            mobBody.linearVelocity = attackVelocity != Vector2.zero && EnsurePathfinder() &&
+                pathfinder.CanTravel(center, stepEnd, bodyCollider.bounds.size)
+                ? attackVelocity : Vector2.zero;
+            return;
+        }
         if (HoldPosition)
         {
             mobBody.linearVelocity = Vector2.zero;
@@ -170,7 +168,7 @@ public class MobMovement : MonoBehaviour
 
         Vector2 position = bodyCollider.bounds.center;
         Vector2 size = bodyCollider.bounds.size;
-        Vector2 target = (Vector2)protagObject.transform.position +
+        Vector2 target = (SupportDestination ?? (Vector2)protagObject.transform.position) +
             (position - (Vector2)transform.position);
         Vector2 destination = target;
         if (!pathfinder.CanTravel(position, target, size))
@@ -205,7 +203,7 @@ public class MobMovement : MonoBehaviour
             return;
         }
         mobBody.linearVelocity = step / Time.fixedDeltaTime;
-        if (direction.sqrMagnitude > 0.001f) ProcessFacing(direction);
+        if (direction.sqrMagnitude > 0.001f) Face(direction);
     }
 
     public void OnKnockback(Vector2 impulse, float duration)
