@@ -12,6 +12,7 @@ public static class RandomRoomSetup
     const string GolemPath = "Assets/Prefabs/Mobs/FleshGolem.prefab";
     const string ShellbackPath = "Assets/Prefabs/Mobs/Shellback.prefab";
     const string BroodTenderPath = "Assets/Prefabs/Mobs/BroodTender.prefab";
+    const string XenoSpitterPath = "Assets/Prefabs/Mobs/XenoSpitter.prefab";
     const string DamageEventPath = "Assets/Data/Events/OnPlayerDamaged.asset";
     const string SwingClipPath = "Assets/Audio/SS14/Melee/punchmiss.ogg";
     static readonly string[] ImpactClipPaths =
@@ -30,9 +31,9 @@ public static class RandomRoomSetup
         "Assets/Scenes/MediumExploreRoom.unity"
     };
 
-    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 5, 7 };
-    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 2, 2 };
-    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 15, 18 };
+    static readonly int[] RoomBaseEnemyCounts = { 2, 6, 10, 10, 7 };
+    static readonly int[] RoomEnemyGrowthRates = { 1, 2, 2, 5, 2 };
+    static readonly int[] RoomMaximumEnemyCounts = { 8, 18, 14, 26, 18 };
 
     static readonly Vector3[] DebugArenaPoints =
     {
@@ -169,9 +170,10 @@ public static class RandomRoomSetup
         }
 
         Transform spawnPointRoot = generator.transform.Find("SpawnPoints");
-        var prefabs = new[] { HuggerPath, GolemPath, ShellbackPath, BroodTenderPath }
+        var prefabs = new[] { HuggerPath, GolemPath, ShellbackPath, BroodTenderPath, XenoSpitterPath }
             .Select(path => AssetDatabase.LoadAssetAtPath<GameObject>(path));
-        generator.Configure(config, player, spawnPointRoot, enemies.transform, prefabs);
+        generator.Configure(config, player, spawnPointRoot, enemies.transform, prefabs,
+            new[] { 13f, 12f, 25f, 25f, 25f });
         EditorUtility.SetDirty(generator);
         EditorSceneManager.SaveScene(scene);
     }

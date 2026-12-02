@@ -10,6 +10,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class LootSpawnPoint : MonoBehaviour
 {
+    const float GizmoRadius = 0.42f;
+
     [Tooltip("Free-text note used in the spawner log, e.g. which room this point sits in.")]
     [SerializeField] private string label = "";
 
@@ -45,5 +47,36 @@ public class LootSpawnPoint : MonoBehaviour
         this.maxRolls = Mathf.Max(this.minRolls, maxRolls);
         this.spawnChance = Mathf.Clamp01(spawnChance);
         this.guaranteedCategories = guaranteed ?? Array.Empty<LootCategory>();
+    }
+
+    void Reset()
+    {
+        pool = Resources.Load<LootPool>("Loot/ExplorationLoot");
+        minRolls = 1;
+        maxRolls = 1;
+        spawnChance = 0.5f;
+        guaranteedCategories = Array.Empty<LootCategory>();
+    }
+
+    void OnValidate()
+    {
+        minRolls = Mathf.Max(0, minRolls);
+        maxRolls = Mathf.Max(minRolls, maxRolls);
+        spawnChance = Mathf.Clamp01(spawnChance);
+        if (guaranteedCategories == null) guaranteedCategories = Array.Empty<LootCategory>();
+    }
+
+    void OnDrawGizmos()
+    {
+        // These markers exist only for authoring. Loot still snaps to the nearest legal floor cell at runtime.
+        var colour = pool == null
+            ? new Color(1f, 0.2f, 0.2f, 0.95f)
+            : new Color(0.15f, 0.9f, 1f, 0.95f);
+        Gizmos.color = colour;
+        Gizmos.DrawWireSphere(transform.position, GizmoRadius);
+        Gizmos.DrawLine(transform.position + Vector3.left * GizmoRadius,
+                        transform.position + Vector3.right * GizmoRadius);
+        Gizmos.DrawLine(transform.position + Vector3.down * GizmoRadius,
+                        transform.position + Vector3.up * GizmoRadius);
     }
 }

@@ -81,6 +81,11 @@ public static class LootSpawner
         var layout = Resources.Load<LootLayout>(LayoutFolder + "/LootLayout_" + scene.name);
         if (authored.Count == 0 && layout == null) return; // no authored loot for this scene
 
+        // Scene markers are the editable, authoritative format. Layout assets remain a backwards-compatible
+        // fallback for rooms that have not been converted yet; never combine both or every migrated point would
+        // roll twice.
+        if (authored.Count > 0) layout = null;
+
         lastReport.Clear();
         lastCategoryCounts.Clear();
         LastScene = scene.name;
