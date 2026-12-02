@@ -41,6 +41,8 @@ public class HomeShipStaging : MonoBehaviour
     public int LastWalkCells { get; private set; } = -1;
     public int LastFootprintOverlaps { get; private set; } = -1;
     public int LastSuppressedCount { get; private set; }
+    /// <summary>Persistent exterior doors suppressed to match the active room's authored ship overrides.</summary>
+    public int LastMirroredExteriorDoors { get; private set; }
     public int LiftedObjectCount { get; private set; }
     /// <summary>Tiles of open void between the map's wall opening and the staged ship's hull.</summary>
     public int LastVoidWalkCells { get; private set; } = -1;
@@ -67,6 +69,9 @@ public class HomeShipStaging : MonoBehaviour
     float hullWestX, hullEastX, hullNorthY, hullSouthY;
     Rect cargoRect = new Rect(0f, 0f, 0f, 0f);
     readonly List<Bounds> hullColliders = new List<Bounds>();
+    readonly List<Collider2D> mirroredDoorColliders = new List<Collider2D>();
+    readonly List<SpriteRenderer> mirroredDoorRenderers = new List<SpriteRenderer>();
+    readonly List<ProximityAirlock> mirroredDoorBehaviours = new List<ProximityAirlock>();
     float nextCargoScan;
     int stagedMaps;
 
@@ -183,6 +188,7 @@ public class HomeShipStaging : MonoBehaviour
     // ------------------------------------------------------------------ hub
     void EnterHub(Scene scene)
     {
+        RestoreMirroredExteriorDoors();
         if (!lifted)
         {
             Lift(scene);
@@ -417,6 +423,7 @@ public class HomeShipStaging : MonoBehaviour
             Debug.LogError(LogTag + " '" + scene.name + "': no persistent ship to stage (the HomeShip hub never loaded)");
             return;
         }
+        RestoreMirroredExteriorDoors();
         stagedMaps++;
 
         if (authoredShip != null)
@@ -598,6 +605,7 @@ public class HomeShipStaging : MonoBehaviour
     {
         Vector3 position = authoredShip.transform.position;
         Quaternion rotation = authoredShip.transform.rotation;
+        MirrorExteriorDoorOverrides(authoredShip);
         authoredShip.gameObject.SetActive(false); // Keep scene references valid; suppress only the duplicate body.
         shipRoot.SetPositionAndRotation(position, rotation);
         Physics2D.SyncTransforms();
@@ -611,8 +619,109 @@ public class HomeShipStaging : MonoBehaviour
         LastOpeningWorld = position;
         LastFootprintOverlaps = 0;
         LastStagingSummary = "persistent ship placed at authored attachable root " + position.ToString("0.##") +
-                             " rotation " + rotation.eulerAngles.z.ToString("0.##") + " degrees";
+                             " rotation " + rotation.eulerAngles.z.ToString("0.##") + " degrees; mirrored " +
+                             LastMirroredExteriorDoors + " exterior door override(s)";
         Debug.Log(LogTag + " MAP " + scene.name + " (staging #" + stagedMaps + "): " + LastStagingSummary);
+    }
+
+    // An expedition scene's AttachableHomeShip is both a placement marker and the source of room-specific ship
+    // overrides. The persistent hub ship replaces that copy, so without this mirror step a door removed or disabled
+    // by the room author reappears from the hub hierarchy. Match exterior doors by their stable authored names and
+    // suppress only the collider/visual states missing from this room. The hub originals are restored on return.
+    void MirrorExteriorDoorOverrides(AttachableHomeShip authoredShip)
+    {
+        RestoreMirroredExteriorDoors();
+        if (shipRoot == null || authoredShip == null) return;
+
+        var authoredDoors = ExteriorDoors(authoredShip.transform);
+        var persistentDoors = ExteriorDoors(shipRoot);
+        foreach (var pair in persistentDoors)
+        {
+            Transform persistent = pair.Value;
+            Transform authored;
+            authoredDoors.TryGetValue(pair.Key, out authored);
+            bool keepCollision = authored != null && HasEnabledCollider(authored);
+            bool keepVisual = authored != null && HasEnabledRenderer(authored);
+            bool changed = false;
+
+            if (!keepCollision)
+            {
+                var behaviours = persistent.GetComponentsInChildren<ProximityAirlock>(true);
+                for (int i = 0; i < behaviours.Length; i++)
+                {
+                    if (behaviours[i] == null || !behaviours[i].enabled) continue;
+                    behaviours[i].enabled = false;
+                    mirroredDoorBehaviours.Add(behaviours[i]);
+                }
+                var colliders = persistent.GetComponentsInChildren<Collider2D>(true);
+                for (int i = 0; i < colliders.Length; i++)
+                {
+                    if (colliders[i] == null || !colliders[i].enabled) continue;
+                    colliders[i].enabled = false;
+                    mirroredDoorColliders.Add(colliders[i]);
+                }
+                changed = true;
+            }
+
+            if (!keepVisual)
+            {
+                var renderers = persistent.GetComponentsInChildren<SpriteRenderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null || !renderers[i].enabled) continue;
+                    renderers[i].enabled = false;
+                    mirroredDoorRenderers.Add(renderers[i]);
+                }
+                changed = true;
+            }
+            if (changed) LastMirroredExteriorDoors++;
+        }
+
+        Debug.Log(LogTag + " mirrored " + LastMirroredExteriorDoors +
+                  " expedition exterior-door override(s) onto the persistent ship");
+    }
+
+    static Dictionary<string, Transform> ExteriorDoors(Transform root)
+    {
+        var result = new Dictionary<string, Transform>();
+        if (root == null) return result;
+        var all = root.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < all.Length; i++)
+        {
+            Transform item = all[i];
+            if (item != null && item.name.StartsWith("AirlockExternal")) result[item.name] = item;
+        }
+        return result;
+    }
+
+    static bool HasEnabledCollider(Transform root)
+    {
+        var items = root.GetComponentsInChildren<Collider2D>(true);
+        for (int i = 0; i < items.Length; i++)
+            if (items[i] != null && items[i].enabled && items[i].gameObject.activeInHierarchy) return true;
+        return false;
+    }
+
+    static bool HasEnabledRenderer(Transform root)
+    {
+        var items = root.GetComponentsInChildren<SpriteRenderer>(true);
+        for (int i = 0; i < items.Length; i++)
+            if (items[i] != null && items[i].enabled && items[i].gameObject.activeInHierarchy) return true;
+        return false;
+    }
+
+    void RestoreMirroredExteriorDoors()
+    {
+        for (int i = 0; i < mirroredDoorColliders.Count; i++)
+            if (mirroredDoorColliders[i] != null) mirroredDoorColliders[i].enabled = true;
+        for (int i = 0; i < mirroredDoorRenderers.Count; i++)
+            if (mirroredDoorRenderers[i] != null) mirroredDoorRenderers[i].enabled = true;
+        for (int i = 0; i < mirroredDoorBehaviours.Count; i++)
+            if (mirroredDoorBehaviours[i] != null) mirroredDoorBehaviours[i].enabled = true;
+        mirroredDoorColliders.Clear();
+        mirroredDoorRenderers.Clear();
+        mirroredDoorBehaviours.Clear();
+        LastMirroredExteriorDoors = 0;
     }
 
     // --------------------------------------------------------------------------- marked docking bays
