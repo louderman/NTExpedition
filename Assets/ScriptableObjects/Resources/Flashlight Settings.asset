@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6af20d276cb54a1d9d48777133fe7a44, type: 3}
   m_Name: Flashlight Settings
   m_EditorClassIdentifier: Assembly-CSharp::FlashlightSettings
-  circularLightStrength: 0.2
-  circularLightDistance: 1.5
-  flashlightStrength: 1.25
+  circularLightStrength: 0.72
+  circularLightDistance: 2.33
+  flashlightStrength: 0.48
   flashlightDistance: 7
   flashlightAngleSize: 42
