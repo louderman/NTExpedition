@@ -7,6 +7,10 @@ using UnityEngine.Tilemaps;
 public class MobMovement : MonoBehaviour
 {
     public float moveSpeed;
+    [SerializeField] private EnemySettings settings;
+    public EnemySettings Settings => settings;
+    private float DetectionRange => settings?.detectionRange ?? aggroRadius;
+    private float KnockbackScale => 1f - Mathf.Clamp01(settings?.knockbackResistance ?? 0f);
     public Boolean isStunned;
     private Coroutine recoveryCoroutine;
     private bool isRecoiling;
@@ -52,6 +56,11 @@ public class MobMovement : MonoBehaviour
     void Awake()
     {
         bodyCollider = GetComponent<Collider2D>();
+        if (settings != null && mobBody != null)
+        {
+            mobBody.useAutoMass = false;
+            mobBody.mass = Mathf.Max(0.01f, settings.mass);
+        }
         EnsurePathfinder();
     }
 
@@ -130,8 +139,8 @@ public class MobMovement : MonoBehaviour
             Vector2.Distance(transform.position, protagObject.transform.position);
         bool wasAggroed = IsAggroed;
         IsAggroed = protagObject != null && (IsAggroed
-            ? distance <= Mathf.Max(deaggroRadius, aggroRadius + 0.1f)
-            : distance <= aggroRadius);
+            ? distance <= Mathf.Max(deaggroRadius + DetectionRange - aggroRadius, DetectionRange + 0.1f)
+            : distance <= DetectionRange);
         if (!IsAggroed || !wasAggroed)
         {
             path.Clear();
@@ -196,7 +205,7 @@ public class MobMovement : MonoBehaviour
         }
 
         Vector2 direction = destination - position;
-        Vector2 step = Vector2.ClampMagnitude(direction, moveSpeed * Time.fixedDeltaTime);
+        Vector2 step = Vector2.ClampMagnitude(direction, (settings?.movementSpeed ?? moveSpeed) * Time.fixedDeltaTime);
         if (!pathfinder.CanTravel(position, position + step, size))
         {
             mobBody.linearVelocity = Vector2.zero;
@@ -213,7 +222,7 @@ public class MobMovement : MonoBehaviour
         if (recoilCoroutine != null) StopCoroutine(recoilCoroutine); // cancel the old expiry.
         isRecoiling = true; // prevent chase from erasing the impulse.
         mobBody.linearVelocity = Vector2.zero; // remove forward momentum before the small kick.
-        mobBody.AddForce(impulse, ForceMode2D.Impulse);
+        mobBody.AddForce(impulse * KnockbackScale, ForceMode2D.Impulse);
         recoilCoroutine = StartCoroutine(RecoverFromKnockback(duration));
     }
 
@@ -229,7 +238,7 @@ public class MobMovement : MonoBehaviour
         Interrupted?.Invoke();
         // probably will be expanded to include other things.
         // for now, only shove matters.
-        mobBody.AddForce(impulseVector, ForceMode2D.Impulse);
+        mobBody.AddForce(impulseVector * KnockbackScale, ForceMode2D.Impulse);
         Quaternion startingRotation = mobRenderer.transform.localRotation;
         Quaternion finalRotation;
         if(isStunned == true)

@@ -51,7 +51,7 @@ public class LootSpawnPoint : MonoBehaviour
 
     void Reset()
     {
-        pool = Resources.Load<LootPool>("Loot/ExplorationLoot");
+        pool = Resources.Load<LootPool>("ExplorationLoot");
         minRolls = 1;
         maxRolls = 1;
         spawnChance = 0.5f;

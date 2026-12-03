@@ -25,6 +25,12 @@ public class MobBroodTender : MonoBehaviour
     void Awake()
     {
         movement = GetComponent<MobMovement>();
+        if (movement.Settings is HealerEnemySettings settings)
+        {
+            healAmount = settings.healingAmount;
+            healRange = settings.healingRange;
+            healCooldown = settings.healingCooldown;
+        }
         health = GetComponent<Health>();
         body = GetComponent<Rigidbody2D>();
     }

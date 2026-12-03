@@ -137,6 +137,11 @@ public class InventorySandbox : MonoBehaviour
     public bool TryUseBag()
     {
         if (handSystem == null) handSystem = Object.FindFirstObjectByType<HandSystem>();
+        if (handSystem != null && handSystem.TryGetComponent<PlayerMovement>(out var movement) && movement.IsSwitchingMode)
+        {
+            dragging = null;
+            return false;
+        }
         return handSystem != null && handSystem.TryStoreActiveItem(bag);
     }
     IEnumerator Capture()
@@ -183,6 +188,11 @@ public class InventorySandbox : MonoBehaviour
         // the hand system of the scene it was authored in. After a hop that reference is a destroyed object, so
         // both the click-to-store and the drag-out retrieve below silently did nothing aboard (kanban t_000de8ee).
         if (handSystem == null) handSystem = Object.FindFirstObjectByType<HandSystem>();
+        if (handSystem != null && handSystem.TryGetComponent<PlayerMovement>(out var movement) && movement.IsSwitchingMode)
+        {
+            dragging = null;
+            return;
+        }
         // While an open crate storage window exists it owns the pointer and the screen space.
         if (!storageWindow && openStorageWindows > 0) return;
 

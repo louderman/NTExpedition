@@ -30,7 +30,7 @@ public class RoomGenerationConfig : ScriptableObject
 
     public IReadOnlyList<RoomOption> Rooms => rooms;
     public bool AvoidImmediateRepeat => avoidImmediateRepeat;
-    public int BaseEnemyCount => baseEnemyCount;
+    public int BaseEnemyCount => GameplaySettings.EnemySpawns?.initialEnemyCount ?? baseEnemyCount;
 
     public List<RoomOption> GetSelectableRooms(string previousRoom)
     {
@@ -59,6 +59,15 @@ public class RoomGenerationConfig : ScriptableObject
         int roomMaximum = room != null && room.maximumEnemyCount >= 0
             ? room.maximumEnemyCount
             : maximumEnemyCount;
+
+        // Room offsets preserve the authored difficulty differences while global sliders affect every room.
+        var settings = GameplaySettings.EnemySpawns;
+        if (settings != null)
+        {
+            roomBase = Mathf.Max(0, roomBase + settings.initialEnemyCount - baseEnemyCount);
+            roomGrowth = Mathf.Max(0, roomGrowth + settings.enemyCountIncreasePerLevel - enemiesAddedPerVisitedRoom);
+            roomMaximum = Mathf.Max(0, roomMaximum + settings.maximumEnemyCount - maximumEnemyCount);
+        }
         roomMaximum = Mathf.Max(roomBase, roomMaximum);
 
         int difficulty = Mathf.Max(0, previouslyVisitedRooms);

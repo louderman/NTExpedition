@@ -9,9 +9,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5e29a793c8cc43819cdc3428e4831ee3, type: 3}
+  m_Script: {fileID: 11500000, guid: c36d9bf2b0974d6488e41a929a0c3822, type: 3}
   m_Name: ExplorationLoot
-  m_EditorClassIdentifier: Assembly-CSharp::LootPool
+  m_EditorClassIdentifier: Assembly-CSharp::LootSpawnSettings
+  optionalSpawnProbability: 1
   entries:
   - category: 0
     item: {fileID: 11400000, guid: dcdd7db8b8fc441ca9e052570b2014f0, type: 2}

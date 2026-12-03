@@ -12,7 +12,7 @@ public class SupplyStation : MonoBehaviour
 
     void Update()
     {
-        if (Dispensed || player == null || Time.timeScale == 0f) return;
+        if (Dispensed || player == null || player.IsSwitchingMode || Time.timeScale == 0f) return;
         if (Vector2.Distance(player.transform.position, transform.position) > 1.8f) return;
         bool useKey = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
         bool clicked = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&

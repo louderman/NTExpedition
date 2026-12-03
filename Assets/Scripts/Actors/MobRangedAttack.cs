@@ -25,6 +25,13 @@ public class MobRangedAttack : MonoBehaviour
     void Awake()
     {
         movement = GetComponent<MobMovement>();
+        if (movement.Settings is SpitterEnemySettings settings)
+        {
+            shootingRange = settings.attackRange;
+            damage = settings.attackDamage;
+            projectileSpeed = settings.projectileSpeed;
+            shotInterval = Mathf.Max(settings.attackCooldown, windupDuration + settings.reloadTime);
+        }
         health = GetComponent<Health>();
         body = GetComponent<Rigidbody2D>();
         bodyCollider = GetComponent<Collider2D>();

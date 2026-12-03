@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8ac97c2fa94466fdd6bc24115a4de2d, type: 3}
+  m_Name: Enemy Spawns
+  m_EditorClassIdentifier: Assembly-CSharp::EnemySpawnSettings
+  initialEnemyCount: 2
+  enemyCountIncreasePerLevel: 1
+  maximumEnemyCount: 8
+  weights:
+  - enemy: {fileID: 11400000, guid: 1b7b87db549e9eebd68f37c01b80abdb, type: 2}
+    weight: 13
+  - enemy: {fileID: 11400000, guid: cef8e6d0ef32a2320bc17636c41893e4, type: 2}
+    weight: 12
+  - enemy: {fileID: 11400000, guid: 5daaa25463ef3303b1fef1fea73f7b71, type: 2}
+    weight: 25
+  - enemy: {fileID: 11400000, guid: 4727eb2977a6d673a7bef4d2c5ccfc3d, type: 2}
+    weight: 25
+  - enemy: {fileID: 11400000, guid: e7bf5dbf2ef677b358ef1075e38dc9cb, type: 2}
+    weight: 25

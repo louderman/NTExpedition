@@ -26,9 +26,15 @@ public class PlayerMovement : MonoBehaviour
     public Boolean combatMode = false; 
     public Vector2 moveVelocity;
     private WeaponController weaponController;
+    private ItemDragSystem dragSystem;
+    private float modeSwitchEndsAt;
+
+    public float ModeSwitchRemaining => Mathf.Max(0f, modeSwitchEndsAt - Time.time);
+    public bool IsSwitchingMode => ModeSwitchRemaining > 0f;
     void Start()
     {
         weaponController = GetComponent<WeaponController>();
+        dragSystem = GetComponent<ItemDragSystem>();
         if (stateController == null) stateController = GetComponent<ExpeditionerStateController>();
         if (buffState == null) buffState = GetComponent<BuffStateController>();
     }
@@ -92,28 +98,22 @@ public class PlayerMovement : MonoBehaviour
 
     public void ToggleCombat()
     {
-        if(combatMode)
-        {
-            combatMode = false;
-        }
-        else
-        {
-            combatMode = true;
-        }
+        if (IsSwitchingMode || Time.timeScale == 0f) return;
+        combatMode = !combatMode;
+        modeSwitchEndsAt = Time.time + (GameplaySettings.Player?.modeSwitchCooldown ?? 1.5f);
     }
 
     private float PowerupSpeed => GetComponent<BuffStateController>()?.SpeedMultiplier ?? 1f;
 
     void MoveBody()
     {
-        if(!weaponController.IsCharging)
-        {
-            protagBody.linearVelocity = moveVelocity.normalized * moveSpeed * PowerupSpeed;
-        }
-        else
-        {
-            protagBody.linearVelocity = moveVelocity.normalized * moveSpeed * PowerupSpeed * 0.35f; // change hardcoded multiplier to exposed number thru weapon controller later
-        }
+        var settings = GameplaySettings.Player;
+        float speed = (settings?.movementSpeed ?? moveSpeed) * PowerupSpeed;
+        if (weaponController != null && weaponController.IsCharging) speed *= 0.35f;
+        if (dragSystem != null && dragSystem.IsDragging)
+            speed *= GameplaySettings.Interaction?.draggingPlayerSpeedMultiplier ?? 1f;
+
+        protagBody.linearVelocity = moveVelocity.normalized * speed;
 
         // TODO: use this for nograv environments
         // medium priority, also this implementation makes the player slow as hell

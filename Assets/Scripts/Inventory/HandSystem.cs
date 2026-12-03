@@ -201,11 +201,11 @@ public class HandSystem : MonoBehaviour
     bool IsInRange(ItemComponent item)
     {
         var collider = item == null ? null : item.GetComponent<Collider2D>();
-        return collider != null && collider.enabled && Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= pickupRange;
+        return collider != null && collider.enabled && Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= (GameplaySettings.Interaction?.grabDistance ?? pickupRange);
     }
     public bool TryPickup(ItemComponent item)
     {
-        if (Time.timeScale == 0 || (movement != null && movement.combatMode) || item == null || item.Definition == null || !item.gameObject.activeInHierarchy || item.Container != null || HeldItem(CurrentHandSlot) != null || IsHandReserved(CurrentHandSlot) || IsDragHandReserved(CurrentHandSlot) || !IsInRange(item)) return false;
+        if (Time.timeScale == 0 || (movement != null && (movement.combatMode || movement.IsSwitchingMode)) || item == null || item.Definition == null || !item.gameObject.activeInHierarchy || item.Container != null || HeldItem(CurrentHandSlot) != null || IsHandReserved(CurrentHandSlot) || IsDragHandReserved(CurrentHandSlot) || !IsInRange(item)) return false;
         var flight = item.GetComponent<ItemThrow>();
         if (flight != null && flight.IsMoving) return false;
         if (CurrentHandSlot == HandSlot.Left) leftItem = item; else rightItem = item;

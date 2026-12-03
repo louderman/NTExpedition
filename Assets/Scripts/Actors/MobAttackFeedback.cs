@@ -160,6 +160,16 @@ public class MobAttackFeedback : MonoBehaviour
     {
         get
         {
+            if (contactDamage.AttackRange > 0f && movement.Target != null)
+            {
+                Vector2 target = movement.Target.position;
+                Vector2 delta = target - (Vector2)transform.position;
+                if (delta.sqrMagnitude > contactDamage.AttackRange * contactDamage.AttackRange ||
+                    !KineticProjectile.HasClearShot(transform.position, target, GetComponent<Rigidbody2D>()))
+                    return false;
+                if (delta.sqrMagnitude > .0001f) strikeDirection = delta.normalized;
+                return true;
+            }
             if (Time.time - contactRefreshedAt <= Mathf.Max(.02f, Time.deltaTime * 2f)) return true;
             var self = GetComponent<Collider2D>();
             if (self == null) return false;

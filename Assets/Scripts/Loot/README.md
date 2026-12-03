@@ -12,7 +12,7 @@ Populating an exploration map with food, water, junk and weapons is now a data e
 
 | Asset | Path |
 | --- | --- |
-| Shared pool | `Assets/Resources/Loot/ExplorationLoot.asset` |
+| Shared pool | `Assets/ScriptableObjects/Resources/ExplorationLoot.asset` |
 | Per-map layout | `Assets/Resources/Loot/LootLayout_<SceneName>.asset` |
 | Item definitions | `Assets/Resources/WorldItems/*Definition.asset` |
 | World prefabs | `Assets/Resources/WorldItems/*.prefab` |
@@ -22,7 +22,7 @@ scenes are excluded without a hard-coded list.
 
 ## Current weapon rates (weapons and ammunition)
 
-All weights live in **one place**: `Assets/Resources/Loot/ExplorationLoot.asset` → `entries`. The table below is a
+All weights live in **one place**: `Assets/ScriptableObjects/Resources/ExplorationLoot.asset` → `entries`. The table below is a
 read of that file (`python3 loot_rates.py` in the verification bundle re-prints it from the asset). `weight` is
 relative within the whole table; `chance/roll` is `weight / total weight`, i.e. the odds a single random roll
 picks that entry.

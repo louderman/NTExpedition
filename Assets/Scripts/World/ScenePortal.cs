@@ -83,9 +83,65 @@ public class ScenePortal : MonoBehaviour
         (HomeShipStaging.IsAboardShip(transform) || GetComponentInParent<AttachableHomeShip>(true) != null) &&
         SceneManager.GetActiveScene().name != HomeShipStaging.HubSceneName;
 
+    bool TryProvisionNextRound()
+    {
+        var settings = GameplaySettings.Expedition;
+        if (settings == null || RoomRunState.RoomsVisited == 0) return true;
+
+        int growth = settings.requirementIncreasePerLevel * (RoomRunState.RoomsVisited - 1);
+        int foodNeeded = settings.requiredFood + growth;
+        int waterNeeded = settings.requiredWater + growth;
+        if (foodNeeded <= 0 && waterNeeded <= 0) return true;
+
+        InventoryContainer storage = null;
+        foreach (var crate in FindObjectsByType<StorageCrate>(FindObjectsSortMode.None))
+        {
+            bool isShipStorage = HomeShipStaging.IsAboardShip(crate.transform) ||
+                crate.GetComponentInParent<AttachableHomeShip>() != null ||
+                crate.gameObject.scene.name == HomeShipStaging.HubSceneName;
+            if (!isShipStorage) continue;
+            storage = crate.Storage;
+            if (storage != null) break;
+        }
+
+        var food = new List<ItemComponent>();
+        var water = new List<ItemComponent>();
+        var pool = Resources.Load<LootPool>("ExplorationLoot");
+        if (storage != null && pool != null)
+        {
+            foreach (var item in storage.Items())
+            {
+                foreach (var entry in pool.Entries)
+                {
+                    if (entry == null || entry.item != item.Definition) continue;
+                    if (entry.category == LootCategory.Food) food.Add(item);
+                    if (entry.category == LootCategory.Water) water.Add(item);
+                    break;
+                }
+            }
+        }
+
+        if (food.Count < foodNeeded || water.Count < waterNeeded)
+        {
+            string message = $"Ship crate needs food {food.Count}/{foodNeeded} and water {water.Count}/{waterNeeded}.";
+            FindAnyObjectByType<ExpeditionFlow>()?.ShowWorldNotice(message);
+            return false;
+        }
+
+        ConsumeSupplies(storage, food, foodNeeded);
+        ConsumeSupplies(storage, water, waterNeeded);
+        return true;
+    }
+
+    static void ConsumeSupplies(InventoryContainer storage, List<ItemComponent> supplies, int count)
+    {
+        for (int i = 0; i < count; i++)
+            if (storage.Remove(supplies[i])) Destroy(supplies[i].gameObject);
+    }
+
     public void Travel()
     {
-        if (travelling || Time.timeScale == 0f) return; // Multiple overlapping colliders must not load twice.
+        if (travelling || Time.timeScale == 0f || (player != null && player.IsSwitchingMode)) return; // Multiple overlapping colliders must not load twice.
         string sceneToLoad = PickDestination();
         RoomGenerationConfig.RoomOption selectedRoom = null;
 
@@ -114,6 +170,7 @@ public class ScenePortal : MonoBehaviour
 
         if (selectedRoom != null)
         {
+            if (!TryProvisionNextRound()) return;
             RoomRunState.ResetAwayTimer();
             int enemyCount = randomRoomConfig.GetEnemyCount(selectedRoom, RoomRunState.RoomsVisited);
             RoomRunState.PrepareRoom(sceneToLoad, enemyCount);

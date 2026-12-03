@@ -18,6 +18,7 @@ MonoBehaviour:
   occupiedCells: []
   itemWeight: 1.2
   isMeleeWeapon: 1
+  meleeSettings: {fileID: 11400000, guid: 513cd73fbe2b17fca4708358eab6d59a, type: 2}
   meleeDamage: 18
   meleeRange: 1.55
   meleeCooldown: 0.55
