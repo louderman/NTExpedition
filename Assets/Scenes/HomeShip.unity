@@ -36521,18 +36521,6 @@ PrefabInstance:
       propertyPath: m_fontSizeBase
       value: 12
       objectReference: {fileID: 0}
-    - target: {fileID: 1045702711109723300, guid: d1d7935839107a56a84574714ec00a05, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1045702711109723300, guid: d1d7935839107a56a84574714ec00a05, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1045702711109723300, guid: d1d7935839107a56a84574714ec00a05, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -100
-      objectReference: {fileID: 0}
     - target: {fileID: 1225316394315557399, guid: d1d7935839107a56a84574714ec00a05, type: 3}
       propertyPath: m_Type
       value: 1
@@ -36715,11 +36703,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8808477508604568217, guid: d1d7935839107a56a84574714ec00a05, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0.000061035156
-      objectReference: {fileID: 0}
-    - target: {fileID: 9061643187933625367, guid: d1d7935839107a56a84574714ec00a05, type: 3}
-      propertyPath: m_Name
-      value: Score
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
