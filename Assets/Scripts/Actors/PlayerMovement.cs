@@ -1,10 +1,8 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
+[DefaultExecutionOrder(10)]
 public class PlayerMovement : MonoBehaviour
 {
     public float moveSpeed;
@@ -22,9 +20,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private ExpeditionerStateController stateController;
     [SerializeField] private BuffStateController buffState;
     [SerializeField] private BoolVariable playerFacingRight;
-    private ActionManager actionManager;
     private enum Facing { South, North, East, West };
-    private List<Facing> faceList = new();
     private int facingIndex;
     public Vector2 currentlyFacing = new(0f, 0f);
     public Boolean combatMode = false; 
@@ -32,89 +28,37 @@ public class PlayerMovement : MonoBehaviour
     private WeaponController weaponController;
     void Start()
     {
-        actionManager = GetComponent<ActionManager>();
         weaponController = GetComponent<WeaponController>();
         if (stateController == null) stateController = GetComponent<ExpeditionerStateController>();
         if (buffState == null) buffState = GetComponent<BuffStateController>();
     }
 
-    // Update is called once per frameI'm 
-    void Update()
-    {  
-        // now for sprite facing
-        ProcessFacing();
-
-        // override if combat mode
-        if (combatMode == true)
+    // Run after the follow camera has settled for this frame.
+    void LateUpdate()
+    {
+        var camera = Camera.main;
+        var mouse = Mouse.current;
+        if (camera != null && mouse != null)
         {
-            CombatModeFacing();
-        }
-        else
-        {
-            DisplayFacing();
+            Vector3 screenPoint = mouse.position.ReadValue();
+            screenPoint.z = Vector3.Dot(transform.position - camera.transform.position, camera.transform.forward);
+            Vector2 toMouse = camera.ScreenToWorldPoint(screenPoint) - transform.position;
+            if (toMouse.sqrMagnitude > 0.0001f)
+                currentlyFacing = toMouse;
         }
 
+        Vector2 aim = AimDirection;
+        Facing facing = Mathf.Abs(aim.x) > Mathf.Abs(aim.y)
+            ? (aim.x > 0f ? Facing.East : Facing.West)
+            : (aim.y > 0f ? Facing.North : Facing.South);
+        ApplyFacing((int)facing);
+        UpdateFacingVariable(facing == Facing.East);
     }
 
-    void ProcessFacing()
-    {
-        if (Keyboard.current == null || Time.timeScale == 0f) return;
-        if (Keyboard.current.wKey.wasPressedThisFrame == true)
-        { 
-            SetFacing(Facing.North);
-        }
-        if (Keyboard.current.dKey.wasPressedThisFrame == true)
-        { 
-            SetFacing(Facing.East);
-        }
-        if (Keyboard.current.sKey.wasPressedThisFrame == true)
-        { 
-            SetFacing(Facing.South);
-        }
-        if (Keyboard.current.aKey.wasPressedThisFrame == true)
-        { 
-            SetFacing(Facing.West);
-        }
-        if (Keyboard.current.wKey.wasReleasedThisFrame == true)
-        { 
-            RemoveFacing(Facing.North);
-        }
-        if (Keyboard.current.dKey.wasReleasedThisFrame == true)
-        { 
-            RemoveFacing(Facing.East);
-        }
-        if (Keyboard.current.sKey.wasReleasedThisFrame == true)
-        { 
-            RemoveFacing(Facing.South);
-        }
-        if (Keyboard.current.aKey.wasReleasedThisFrame == true)
-        { 
-            RemoveFacing(Facing.West);
-        }
-    }
+    public Transform HelmetTransform => helmetRenderer.transform;
 
-    // sprite facing handling when out of combat
-    // functional programming abstractions so I know generally what each function does
-
-    void SetFacing(Facing face)
-    {
-        faceList.Add(face);
-    }
-
-    void RemoveFacing(Facing face)
-    {
-        faceList.Remove(face);
-    }
-
-    void DisplayFacing()
-    {
-        if (faceList.Count > 0)
-        {
-            int index = (int) faceList[^1];
-            ApplyFacing(index);
-            UpdateFacingVariable(index == (int) Facing.East);
-        }
-    }
+    public Vector2 AimDirection =>
+        currentlyFacing.sqrMagnitude > 0.0001f ? currentlyFacing.normalized : FacingDirection;
 
     // Lab 5: which sprite set is drawn is decided by the actor state machine's tier plus this
     // script's facing, so a tier change is visible without duplicating movement code.
@@ -144,49 +88,6 @@ public class PlayerMovement : MonoBehaviour
     void UpdateFacingVariable(bool facingRight)
     {
         if (playerFacingRight != null) playerFacingRight.SetValue(facingRight);
-    }
-
-    // special method to deal with sprite facing when combat mode is active
-    // ideally if a player is shooting they shouldnt be shooting out their backsides
-    // likely this script will be used for mob attacks in a modified way so im getting
-    // this out of the way first
-
-    void CombatModeFacing()
-    {
-        Vector2 mouseScreen = actionManager.crosshairPosition; // reads pixel perfect position of mouse
-        Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(mouseScreen); // converts that to an actual point in realspace
-        Vector2 toMouse = mouseWorld - transform.position; // constructs the vector from player to mouse
-        currentlyFacing = toMouse;
-        if (Mathf.Abs(toMouse.x) > Mathf.Abs(toMouse.y)) // check horizontal
-        {
-            if(toMouse.x >= 0)
-            {
-                CombatModeDisplayFacing(Facing.East);
-            }
-            else
-            {
-                CombatModeDisplayFacing(Facing.West);
-            }
-        }
-        else
-        {
-            if(toMouse.y >= 0)
-            {
-                CombatModeDisplayFacing(Facing.North);
-            }
-            else
-            {
-                CombatModeDisplayFacing(Facing.South);
-            }
-        }
-
-    }
-
-    void CombatModeDisplayFacing(Facing face)
-    {
-        int index = (int) face;
-        ApplyFacing(index);
-        UpdateFacingVariable(index == (int) Facing.East);
     }
 
     public void ToggleCombat()
