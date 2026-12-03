@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UnarmedSettings
   damage: 10
   attackCooldown: 1
-  attackRange: 1
+  attackRange: 0.55
   knockback: 0.5
   stunDuration: 0.12
   chargedDamageMultiplier: 2
@@ -22,4 +22,4 @@ MonoBehaviour:
   shoveCooldown: 1.6
   shoveRange: 1
   shoveKnockback: 4
-  shoveStunDuration: 1.4
+  shoveStunDuration: 0

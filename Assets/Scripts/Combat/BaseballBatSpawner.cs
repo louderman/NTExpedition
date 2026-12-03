@@ -75,6 +75,81 @@ public class BaseballBatCombatTest : MonoBehaviour
 
         yield return PressKey(Key.Digit1);
         Check(movement.combatMode, "combat mode toggles through PlayerInput");
+        // Combat entry has a short transition; do not inject the test click while controls are locked.
+        float modeWait = 0f;
+        while (movement.IsSwitchingMode && modeWait < 2f)
+        {
+            yield return null;
+            modeWait += Time.unscaledDeltaTime;
+        }
+        Check(!movement.IsSwitchingMode, "combat transition completes before attack input");
+
+        // Feed primary and secondary together through the real InputSystem actions. The shared
+        // gate permits at most one melee action; holding/spamming must not create both states.
+        Vector2 simultaneousPosition = mouse.position.ReadValue();
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = simultaneousPosition }
+            .WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+        yield return null;
+        bool simultaneousAcceptedAtMostOne = !(weapon.IsCharging && weapon.IsBatShoving);
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = simultaneousPosition });
+        yield return null;
+        Check(simultaneousAcceptedAtMostOne, "simultaneous primary+secondary InputSystem input cannot start both actions");
+        yield return new WaitForSecondsRealtime(1.7f);
+
+        // Focused regression: exercise the actual WeaponController entry point in both callback orders.
+        // Start each pair before recovery expires; neither opposite action may begin during the shared gate.
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+        bool primaryReservedGate = weapon.IsCharging;
+        weapon.Attack(WeaponController.AttackType.SecondaryAttack, WeaponController.AttackPower.Quick);
+        Check(primaryReservedGate && !weapon.IsBatShoving,
+            "CALLBACK_ORDER primary->secondary: secondary refused while primary charge owns shared gate");
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Quick);
+        yield return new WaitForSecondsRealtime(1.7f);
+        weapon.Attack(WeaponController.AttackType.SecondaryAttack, WeaponController.AttackPower.Quick);
+        bool secondaryReservedGate = weapon.IsBatShoving;
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+        Check(secondaryReservedGate && weapon.IsBatShoving && !weapon.IsCharging,
+            "CALLBACK_ORDER secondary->primary: primary refused while secondary recovery owns shared gate");
+        Debug.Log("CALLBACK_ORDER_SHARED_GATE_PASS");
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
+        yield return new WaitForSecondsRealtime(1.7f);
+
+        // Timed recovery boundary on the actual WeaponController entry points.
+        var readyField = typeof(WeaponController).GetField("meleeActionReadyAt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        float batRecovery = bat.Definition.MeleeCooldown;
+        Check(Approximately(batRecovery, 1.33f), $"effective bat recovery is {batRecovery:0.###}s");
+        var unarmedSettings = hands.GetComponent<UnarmedCombat>();
+        Check(Approximately(unarmedSettings.CurrentAttackCooldown, 1f) && Approximately(unarmedSettings.CurrentShoveCooldown, 1.6f),
+            "effective fists/shove recovery remain 1.0s/1.6s");
+        foreach (bool charged in new[] { false, true })
+        {
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+            if (charged) yield return new WaitForSecondsRealtime(1.01f);
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, charged ? WeaponController.AttackPower.Charged : WeaponController.AttackPower.Quick);
+            float readyAt = (float)readyField.GetValue(weapon);
+            float remaining = readyAt - Time.time;
+            Check(remaining > batRecovery - .08f && remaining <= batRecovery + .02f,
+                $"{(charged ? "charged" : "normal")} bat recovery timestamp is 1.33s (remaining={remaining:0.###}s)");
+            yield return new WaitForSecondsRealtime(batRecovery - .08f);
+            float beforeBoundary = (float)readyField.GetValue(weapon) - Time.time;
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+            bool primaryRefused = !weapon.IsCharging;
+            weapon.Attack(WeaponController.AttackType.SecondaryAttack, WeaponController.AttackPower.Quick);
+            bool secondaryRefused = !weapon.IsBatShoving;
+            Check(beforeBoundary > 0f && primaryRefused && secondaryRefused,
+                $"{(charged ? "charged" : "normal")} bat rejects primary and secondary before 1.33s (remaining={beforeBoundary:0.###}s)");
+            yield return new WaitForSecondsRealtime(.12f);
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+            bool primaryReady = weapon.IsCharging;
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
+            weapon.Attack(WeaponController.AttackType.SecondaryAttack, WeaponController.AttackPower.Quick);
+            bool secondaryReady = weapon.IsBatShoving;
+            Check(primaryReady && secondaryReady,
+                $"{(charged ? "charged" : "normal")} bat accepts both actions after 1.33s");
+            yield return new WaitForSecondsRealtime(1.7f);
+        }
+        Debug.Log("BAT_RECOVERY_BOUNDARY_PASS");
 
         // The charge threshold lives in two places (the serialized field and the input action's SlowTap
         // duration). They must agree, or a hold in between resolves as an ordinary strike: the exact defect
@@ -108,19 +183,21 @@ public class BaseballBatCombatTest : MonoBehaviour
         var leftTarget = MakeTarget("opposite-side target", player + Vector2.left * 1.05f, false);
         yield return PointAt(rightTarget.transform.position);
         yield return TapPrimary();
+        Debug.Log($"DIAG first swing after TapPrimary: swinging={weapon.IsSwinging}, charging={weapon.IsCharging}, combat={movement.combatMode}, switching={movement.IsSwitchingMode}, primaryPhase={primaryAttack?.phase}, pointerOverUI={ExpeditionMenu.PointerOverInterface()}, mouseScreen={mouse.position.ReadValue()}, targetScreen={Camera.main.WorldToScreenPoint(rightTarget.transform.position)}");
         Check(weapon.IsSwinging && weapon.LastAttackDirection.x > .9f,
             "primary attack starts a visible swing toward cursor");
-        CheckSwingAbovePlayer("start");
+        if (weapon.IsSwinging) CheckSwingAbovePlayer("start");
         yield return TapPrimary();
         yield return Capture("baseball-bat-swing-start.png", .025f);
         yield return Capture("baseball-bat-swing-middle.png", .07f);
         CheckSwingAbovePlayer("middle");
         yield return Capture("baseball-bat-swing-end.png", .07f);
         yield return new WaitForSecondsRealtime(.12f);
-        Check(CaptureExists("baseball-bat-swing-start.png")
-            && CaptureExists("baseball-bat-swing-middle.png")
-            && CaptureExists("baseball-bat-swing-end.png"),
-            "captured three distinct swing phases");
+        if (!string.IsNullOrEmpty(evidenceDirectory))
+            Check(CaptureExists("baseball-bat-swing-start.png")
+                && CaptureExists("baseball-bat-swing-middle.png")
+                && CaptureExists("baseball-bat-swing-end.png"),
+                "captured three distinct swing phases");
         Check(!weapon.IsSwinging && GameObject.Find("Active melee swing") == null,
             "swing visual clears after animation");
         Check(Approximately(rightTarget.GetComponent<Health>().CurrentHP, 82f)
@@ -128,11 +205,44 @@ public class BaseballBatCombatTest : MonoBehaviour
             "rightward swing damages only target in aim direction once despite duplicate colliders");
         Check(Approximately(rightTarget.GetComponent<Health>().CurrentHP, 82f),
             "cooldown blocks immediate repeated attack");
-        yield return new WaitForSecondsRealtime(.3f);
+        yield return new WaitForSecondsRealtime(1f);
         yield return TapPrimary();
         yield return new WaitForSecondsRealtime(.2f);
         Check(Approximately(rightTarget.GetComponent<Health>().CurrentHP, 64f),
             "attack works again after cooldown and still applies one hit");
+
+        // Multi-target bat regression: two living bodies in the same forward lane should both be
+        // hit once, while each body's duplicate colliders are deduplicated by the combat query.
+        DestroyTarget(rightTarget);
+        DestroyTarget(leftTarget);
+        yield return new WaitForSecondsRealtime(1.7f);
+        var batNearTarget = MakeTarget("bat multi-target near", player + Vector2.right * .7f, true);
+        var batFarTarget = MakeTarget("bat multi-target far", player + Vector2.right * 1.05f, true);
+        var batDeadTarget = MakeTarget("bat dead filtered target", player + Vector2.right * .45f, true);
+        batDeadTarget.GetComponent<Health>().Kill();
+        var batBehindTarget = MakeTarget("bat behind filtered target", player + Vector2.left * .5f, false);
+        var batOutOfArcTarget = MakeTarget("bat outside arc target", player + new Vector2(Mathf.Cos(80f * Mathf.Deg2Rad), Mathf.Sin(80f * Mathf.Deg2Rad)), false);
+        var batOutOfRangeTarget = MakeTarget("bat outside range target", player + Vector2.right * 2.35f, false);
+        float playerHpBeforeBatSweep = hands.GetComponent<Health>().CurrentHP;
+        yield return PointAt(batFarTarget.transform.position);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.35f);
+        float batNearDamage = 100f - batNearTarget.GetComponent<Health>().CurrentHP;
+        float batFarDamage = 100f - batFarTarget.GetComponent<Health>().CurrentHP;
+        Check(Mathf.Abs(batNearDamage - 18f) < .5f && Mathf.Abs(batFarDamage - 18f) < .5f
+            && batDeadTarget.GetComponent<Health>().CurrentHP == 0f
+            && Approximately(batBehindTarget.GetComponent<Health>().CurrentHP, 100f)
+            && Approximately(batOutOfArcTarget.GetComponent<Health>().CurrentHP, 100f)
+            && Approximately(batOutOfRangeTarget.GetComponent<Health>().CurrentHP, 100f)
+            && Approximately(hands.GetComponent<Health>().CurrentHP, playerHpBeforeBatSweep),
+            $"bat hits two aligned living targets once and rejects dead/behind/out-of-arc/out-of-range/self (near {batNearDamage:0.0}, far {batFarDamage:0.0})");
+        DestroyTarget(batNearTarget);
+        DestroyTarget(batFarTarget);
+        DestroyTarget(batDeadTarget);
+        DestroyTarget(batBehindTarget);
+        DestroyTarget(batOutOfArcTarget);
+        DestroyTarget(batOutOfRangeTarget);
+        yield return new WaitForSecondsRealtime(.4f);
 
         // ------------------------------------------------ swing / impact audio
         // The swing clip is a weapon-definition field (Frontier keeps SwingSound on MeleeWeaponComponent);
@@ -152,7 +262,9 @@ public class BaseballBatCombatTest : MonoBehaviour
         Physics2D.SyncTransforms();
         int swingsBeforeWhiff = weapon.SwingSoundsPlayed;
         int hitsBeforeWhiff = weapon.HitSoundsPlayed;
-        yield return new WaitForSecondsRealtime(.35f);
+        // Each independent action starts only after the configured bat recovery has elapsed; the previous
+        // fixture used 0.35 s, which became stale when the bat recovery was raised to 1.33 s.
+        yield return new WaitForSecondsRealtime(batDefinition.MeleeCooldown + .1f);
         // Exclude the player's own body: the melee box is centred on the player, so its own collider (the
         // player carries a Health component) sits inside every candidate direction. ApplyMeleeHit skips it
         // via `body == playerBody`; the probe must skip it for the same reason or no direction ever qualifies.
@@ -170,7 +282,8 @@ public class BaseballBatCombatTest : MonoBehaviour
         // ------------------------------------------------ charged bat swing
         // Hold past the charge threshold and release. Full charge (held >= chargeFullTime) gives the
         // documented caps: damage x2 (18 -> 36) and knockback x2.5.
-        yield return new WaitForSecondsRealtime(.4f);
+        // Wait for readiness before the next independent attack, not a legacy fixed delay.
+        yield return new WaitForSecondsRealtime(batDefinition.MeleeCooldown + .1f);
         var chargedTarget = MakeTarget("charged bat target", player + Vector2.right * 1.05f, true);
         yield return PointAt(chargedTarget.transform.position);
         int hitsBeforeCharged = weapon.HitSoundsPlayed;
@@ -185,8 +298,8 @@ public class BaseballBatCombatTest : MonoBehaviour
         InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
         yield return null;
         Check(!weapon.IsCharging, "releasing ends the charge state");
-        // The impact lands 45 % into a 0.24 s swing (~0.11 s), and the attack cooldown is 0.55 s, so waiting
-        // less than the cooldown is enough to observe the hit without the next input being accepted.
+        // The impact lands 45 % into a 0.24 s swing (~0.11 s), and the attack recovery is 1.33 s, so waiting
+        // less than the recovery is enough to observe the hit without the next input being accepted.
         yield return new WaitForSecondsRealtime(.06f);
         yield return Capture("charged-bat-swing.png", 0f);
         yield return new WaitForSecondsRealtime(.19f);
@@ -202,7 +315,8 @@ public class BaseballBatCombatTest : MonoBehaviour
 
         // Early release: a press shorter than the threshold is an ordinary strike, not a weak charge and
         // not a second hit stacked on top of the tap.
-        yield return new WaitForSecondsRealtime(.4f);
+        // Charged recovery starts on release; wait for that authoritative recovery before the next strike.
+        yield return new WaitForSecondsRealtime(batDefinition.MeleeCooldown + .1f);
         var earlyReleaseTarget = MakeTarget("early release target", player + Vector2.right * 1.05f, true);
         yield return PointAt(earlyReleaseTarget.transform.position);
         yield return HoldPrimary(.08f);
@@ -215,7 +329,7 @@ public class BaseballBatCombatTest : MonoBehaviour
 
         // The threshold is proven behaviourally: a hold comfortably past minimumChargeTime but far from a
         // full charge must still register as charged. That is exactly what a stale 0.5 s input SlowTap breaks.
-        yield return new WaitForSecondsRealtime(.4f);
+        yield return new WaitForSecondsRealtime(batDefinition.MeleeCooldown + .1f);
         var midChargeTarget = MakeTarget("mid charge target", player + Vector2.right * 1.05f, true);
         yield return PointAt(midChargeTarget.transform.position);
         yield return HoldPrimary(.35f);
@@ -227,7 +341,8 @@ public class BaseballBatCombatTest : MonoBehaviour
         DestroyTarget(midChargeTarget);
 
         // Interruption: leaving combat cancels the charge, so the release applies nothing at all.
-        yield return new WaitForSecondsRealtime(.4f);
+        // This independent attack begins only after the previous bat action is genuinely ready.
+        yield return new WaitForSecondsRealtime(batDefinition.MeleeCooldown + .1f);
         var interruptedTarget = MakeTarget("interrupted charge target", player + Vector2.right * 1.05f, true);
         yield return PointAt(interruptedTarget.transform.position);
         InputSystem.QueueStateEvent(mouse, new MouseState { position = mouse.position.ReadValue() }
@@ -243,8 +358,26 @@ public class BaseballBatCombatTest : MonoBehaviour
         Check(Approximately(interruptedTarget.GetComponent<Health>().CurrentHP, 100f),
             "an interrupted charge applies no damage on release");
         DestroyTarget(interruptedTarget);
-        yield return PressKey(Key.Digit1);
-        Check(movement.combatMode, "combat mode is restored for the shove checks");
+        Debug.Log($"DIAG before shove-mode restore: combat={movement.combatMode}, switching={movement.IsSwitchingMode}, time={Time.time:0.000}, realtime={Time.realtimeSinceStartup:0.000}");
+        float exitWait = 0f;
+        while (movement.IsSwitchingMode && exitWait < 3f)
+        {
+            yield return null;
+            exitWait += Time.unscaledDeltaTime;
+        }
+        if (!movement.combatMode && !movement.IsSwitchingMode)
+            yield return PressKey(Key.Digit1);
+        float restoreWait = 0f;
+        while ((!movement.combatMode || movement.IsSwitchingMode) && restoreWait < 3f)
+        {
+            yield return null;
+            restoreWait += Time.unscaledDeltaTime;
+        }
+        Debug.Log($"DIAG after shove-mode restore: combat={movement.combatMode}, switching={movement.IsSwitchingMode}, waited={restoreWait:0.000}, time={Time.time:0.000}, realtime={Time.realtimeSinceStartup:0.000}");
+        Check(movement.combatMode && !movement.IsSwitchingMode, "combat mode is restored and transition settled for shove checks");
+        // The preceding interrupted swing shares the same melee recovery gate as shove. Ensure
+        // the first cardinal test starts ready, just like later direction checks.
+        yield return new WaitForSecondsRealtime(1.7f);
 
         var shoveTarget = MakeShoveTarget("bat shove target", player + Vector2.up * .8f);
         yield return VerifyBatShoveDirection(weapon, player, Vector2.up, "up", "baseball-bat-shove-up",
@@ -252,24 +385,84 @@ public class BaseballBatCombatTest : MonoBehaviour
         yield return VerifyBatShoveDirection(weapon, player, Vector2.right, "right", "baseball-bat-shove-right", null);
         yield return VerifyBatShoveDirection(weapon, player, Vector2.down, "down", null, null);
         yield return VerifyBatShoveDirection(weapon, player, Vector2.left, "left", null, null);
-        Check(CaptureExists("baseball-bat-shove-up-start.png")
-            && CaptureExists("baseball-bat-shove-up-middle.png")
-            && CaptureExists("baseball-bat-shove-up-recovery.png")
-            && CaptureExists("baseball-bat-shove-right-start.png")
-            && CaptureExists("baseball-bat-shove-right-middle.png")
-            && CaptureExists("baseball-bat-shove-right-recovery.png"),
-            "captured shove overlap across three phases in two representative directions");
+        if (!string.IsNullOrEmpty(evidenceDirectory))
+            Check(CaptureExists("baseball-bat-shove-up-start.png")
+                && CaptureExists("baseball-bat-shove-up-middle.png")
+                && CaptureExists("baseball-bat-shove-up-recovery.png")
+                && CaptureExists("baseball-bat-shove-right-start.png")
+                && CaptureExists("baseball-bat-shove-right-middle.png")
+                && CaptureExists("baseball-bat-shove-right-recovery.png"),
+                "captured shove overlap across three phases in two representative directions");
 
         yield return PressKey(Key.X);
         Check(hands.HeldItem(hands.CurrentHandSlot) == null && !weapon.HasActiveMeleeWeapon,
             "switching to empty hand removes active melee weapon");
-        var unarmedTarget = MakeTarget("unarmed fallback target", player + Vector2.up * .75f, false);
+        var unarmedTarget = MakeTarget("unarmed fallback target", player + Vector2.up * .4f, false);
         yield return PointAt(unarmedTarget.transform.position);
         yield return TapPrimary();
         yield return new WaitForSecondsRealtime(.25f);
         Check(Approximately(unarmedTarget.GetComponent<Health>().CurrentHP, 90f),
             "empty active hand falls back to existing unarmed damage");
         DestroyTarget(unarmedTarget);
+
+        // Fist target selection regression: both living targets overlap the jab lane and each has
+        // duplicate colliders; only the nearest body may lose the ordinary 10 damage.
+        yield return new WaitForSecondsRealtime(.8f);
+        var fistNearTarget = MakeTarget("fist nearest target", player + Vector2.right * .2f, true);
+        var fistFarTarget = MakeTarget("fist farther target", player + Vector2.right * .42f, true);
+        yield return PointAt(fistFarTarget.transform.position);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.25f);
+        float fistNearDamage = 100f - fistNearTarget.GetComponent<Health>().CurrentHP;
+        float fistFarDamage = 100f - fistFarTarget.GetComponent<Health>().CurrentHP;
+        Check(Mathf.Abs(fistNearDamage - 10f) < .5f && fistFarDamage < .5f,
+            $"fist selects exactly nearest target once despite duplicate colliders (near {fistNearDamage:0.0}, far {fistFarDamage:0.0})");
+        DestroyTarget(fistNearTarget);
+        DestroyTarget(fistFarTarget);
+
+        // Invalid fist candidates share one live query: dead and behind bodies are rejected, the
+        // out-of-range body is untouched, and the player's own Health is excluded.
+        yield return new WaitForSecondsRealtime(.9f);
+        Vector2 boundaryPlayer = hands.transform.position;
+        var deadFistTarget = MakeTarget("dead fist target", boundaryPlayer + Vector2.right * .25f, false);
+        deadFistTarget.GetComponent<Health>().Kill();
+        var behindFistTarget = MakeTarget("behind fist target", boundaryPlayer + Vector2.left * .3f, false);
+        var rangeFistTarget = MakeTarget("out of range fist target", boundaryPlayer + Vector2.right * .9f, false);
+        float playerHpBeforeBoundary = hands.GetComponent<Health>().CurrentHP;
+        yield return PointAt(boundaryPlayer + Vector2.right);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.25f);
+        Check(deadFistTarget.GetComponent<Health>().CurrentHP == 0f
+            && Approximately(behindFistTarget.GetComponent<Health>().CurrentHP, 100f)
+            && Approximately(rangeFistTarget.GetComponent<Health>().CurrentHP, 100f)
+            && Approximately(hands.GetComponent<Health>().CurrentHP, playerHpBeforeBoundary),
+            "fist rejects dead/behind/out-of-range/self candidates");
+        DestroyTarget(deadFistTarget);
+        DestroyTarget(behindFistTarget);
+        DestroyTarget(rangeFistTarget);
+
+        // ------------------------------------------------ physical fist knockback (dynamic MobMovement targets)
+        // Unlike the health-only fixtures above, these targets have dynamic bodies and the real MobMovement
+        // receiver, so this observes the impulse path rather than only damage.
+        yield return new WaitForSecondsRealtime(1.1f);
+        var normalFistBodyTarget = MakeDynamicMobTarget("normal fist impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        yield return PointAt(normalFistBodyTarget.transform.position);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.08f);
+        float normalFistImpulse = normalFistBodyTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Debug.Log($"IMPULSE_PROBE ordinary fist hp={normalFistBodyTarget.GetComponent<Health>().CurrentHP:0.0} velocity={normalFistBodyTarget.GetComponent<Rigidbody2D>().linearVelocity} pos={normalFistBodyTarget.transform.position}");
+        Check(normalFistImpulse > .05f, $"ordinary fist applies observable physical knockback ({normalFistImpulse:0.00})");
+        DestroyTarget(normalFistBodyTarget);
+
+        yield return new WaitForSecondsRealtime(1.1f);
+        var chargedFistBodyTarget = MakeDynamicMobTarget("charged fist impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        yield return PointAt(chargedFistBodyTarget.transform.position);
+        yield return HoldPrimary(.85f);
+        yield return new WaitForSecondsRealtime(.08f);
+        float chargedFistImpulse = chargedFistBodyTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Check(chargedFistImpulse > normalFistImpulse * 1.25f,
+            $"charged fist impulse exceeds ordinary impulse ({chargedFistImpulse:0.00} vs {normalFistImpulse:0.00})");
+        DestroyTarget(chargedFistBodyTarget);
 
         // ------------------------------------------------ charged punch
         // UnarmedCombat carries the same charge contract as the bat: minimumChargeTime gates it, and the
@@ -281,7 +474,7 @@ public class BaseballBatCombatTest : MonoBehaviour
         // damage arrives as 10 * 2.0 and accumulates float error (~0.2 in this build), so an exact-equality
         // assertion would be testing float rounding, not mechanics.
         yield return new WaitForSecondsRealtime(1.1f);
-        var punchTarget = MakeTarget("charged punch target", player + Vector2.up * .75f, true);
+        var punchTarget = MakeTarget("charged punch target", player + Vector2.up * .4f, true);
         yield return PointAt(punchTarget.transform.position);
         Vector2 punchPos = mouse.position.ReadValue();
         InputSystem.QueueStateEvent(mouse, new MouseState { position = punchPos }.WithButton(MouseButton.Left));
@@ -301,7 +494,7 @@ public class BaseballBatCombatTest : MonoBehaviour
 
         // An early release must not be a charged punch: 10 damage, applied once.
         yield return new WaitForSecondsRealtime(1.1f);
-        var jabTarget = MakeTarget("early punch target", player + Vector2.up * .75f, true);
+        var jabTarget = MakeTarget("early punch target", player + Vector2.up * .4f, true);
         yield return PointAt(jabTarget.transform.position);
         yield return HoldPrimary(.08f);
         yield return new WaitForSecondsRealtime(.25f);
@@ -310,20 +503,124 @@ public class BaseballBatCombatTest : MonoBehaviour
             "an early punch release is an ordinary 10-damage jab, applied once: dealt " + jabDamage.ToString("0.00"));
         DestroyTarget(jabTarget);
 
+        // A hand swap while a charge is held must cancel it; the later release must not hit.
+        yield return new WaitForSecondsRealtime(.85f);
+        var handSwitchTarget = MakeTarget("hand switch charge target", player + Vector2.up * .4f, false);
+        yield return PointAt(handSwitchTarget.transform.position);
+        Vector2 swapChargePosition = mouse.position.ReadValue();
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = swapChargePosition }.WithButton(MouseButton.Left));
+        yield return null;
+        yield return new WaitForSecondsRealtime(.3f);
+        Check(weapon.IsCharging, "primary charge is active before hand-switch cancellation");
+        yield return PressKey(Key.X);
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = swapChargePosition });
+        yield return null;
+        yield return new WaitForSecondsRealtime(.35f);
+        Check(!weapon.IsCharging && Approximately(handSwitchTarget.GetComponent<Health>().CurrentHP, 100f),
+            "hand switching cancels held charge without a delayed strike");
+        yield return PressKey(Key.X);
+        DestroyTarget(handSwitchTarget);
+
         yield return new WaitForSecondsRealtime(.85f);
         Check(GameObject.Find("DisarmFX(Clone)") == null,
             "no stale shove particle is present before the empty-hand shove check");
-        yield return PointAt(player + Vector2.up * 1.2f);
+        Vector2 shovePlayer = hands.transform.position;
+        var unarmedShoveTarget = MakeDynamicMobTarget("unarmed zero-stun shove target", shovePlayer + Vector2.up * .4f);
+        var unarmedShoveSecondTarget = MakeDynamicMobTarget("unarmed shove filtered second target", shovePlayer + Vector2.up * .72f);
+        var unarmedShoveBody = unarmedShoveTarget.GetComponent<Rigidbody2D>();
+        var unarmedShoveSecondBody = unarmedShoveSecondTarget.GetComponent<Rigidbody2D>();
+        yield return PointAt(shovePlayer + Vector2.up * 1.2f);
         yield return TapSecondary();
+        yield return new WaitForFixedUpdate();
         Check(!weapon.IsBatShoving && GameObject.Find("Active bat shove") == null,
             "empty-hand shove does not create the bat visual");
         Check(GameObject.Find("DisarmFX(Clone)") != null,
             "empty-hand shove retains the existing particle effect");
+        Check(!unarmedShoveTarget.GetComponent<MobMovement>().isStunned
+            && unarmedShoveBody.linearVelocity.magnitude > .05f
+            && !unarmedShoveSecondTarget.GetComponent<MobMovement>().isStunned
+            && unarmedShoveSecondBody.linearVelocity.magnitude < .05f,
+            $"unarmed shove hits only nearest target and causes no MobMovement stun (near={unarmedShoveBody.linearVelocity.magnitude:0.00}, far={unarmedShoveSecondBody.linearVelocity.magnitude:0.00}, stunned={unarmedShoveTarget.GetComponent<MobMovement>().isStunned}/{unarmedShoveSecondTarget.GetComponent<MobMovement>().isStunned})");
+        DestroyTarget(unarmedShoveTarget);
+        DestroyTarget(unarmedShoveSecondTarget);
 
         yield return new WaitForSecondsRealtime(.85f);
         yield return PressKey(Key.X);
         Check(hands.HeldItem(hands.CurrentHandSlot) == bat && weapon.HasActiveMeleeWeapon,
             "switching back restores held bat without duplication");
+
+        yield return new WaitForSecondsRealtime(1.7f);
+        var normalBatBodyTarget = MakeDynamicMobTarget("normal bat impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        yield return PointAt(normalBatBodyTarget.transform.position);
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+        yield return null;
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Quick);
+        yield return new WaitForSecondsRealtime(.12f);
+        float normalBatImpulse = normalBatBodyTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Debug.Log($"IMPULSE_PROBE ordinary bat hp={normalBatBodyTarget.GetComponent<Health>().CurrentHP:0.0} velocity={normalBatBodyTarget.GetComponent<Rigidbody2D>().linearVelocity} pos={normalBatBodyTarget.transform.position} activeMelee={weapon.HasActiveMeleeWeapon}");
+        Check(normalBatImpulse > .05f,
+            $"ordinary bat swing applies observable physical knockback ({normalBatImpulse:0.00})");
+        DestroyTarget(normalBatBodyTarget);
+
+        yield return new WaitForSecondsRealtime(1.7f);
+        var chargedBatBodyTarget = MakeDynamicMobTarget("charged bat impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        yield return PointAt(chargedBatBodyTarget.transform.position);
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.BeginCharge);
+        yield return new WaitForSecondsRealtime(1.2f);
+        weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Charged);
+        yield return new WaitForSecondsRealtime(.12f);
+        float chargedBatImpulse = chargedBatBodyTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Check(chargedBatImpulse > normalBatImpulse * 1.5f,
+            $"charged bat impulse exceeds ordinary impulse ({chargedBatImpulse:0.00} vs {normalBatImpulse:0.00})");
+        DestroyTarget(chargedBatBodyTarget);
+
+        // Regression smoke through WeaponController's non-melee branch: equip the real PKA prefab,
+        // fire once via its controller entry point, and prove one shot without starting a melee swing.
+        yield return PressKey(Key.X);
+        yield return PressKey(Key.Digit1);
+        float gunModeWait = 0f;
+        while ((movement.combatMode || movement.IsSwitchingMode) && gunModeWait < 3f)
+        {
+            yield return null;
+            gunModeWait += Time.unscaledDeltaTime;
+        }
+        var pkaPrefab = Resources.Load<GameObject>("WorldItems/ProtoKineticAccelerator");
+        GameObject pkaObject = pkaPrefab != null
+            ? Instantiate(pkaPrefab, (Vector2)hands.transform.position + Vector2.left * .8f, Quaternion.identity)
+            : null;
+        var pkaItem = pkaObject != null ? pkaObject.GetComponent<ItemComponent>() : null;
+        bool gunPickedUp = !movement.combatMode && !movement.IsSwitchingMode && hands.TryPickup(pkaItem);
+        Check(gunPickedUp, "real PKA prefab can be picked up into the empty active hand outside combat");
+        if (gunPickedUp)
+        {
+            yield return PressKey(Key.Digit1);
+            gunModeWait = 0f;
+            while ((!movement.combatMode || movement.IsSwitchingMode) && gunModeWait < 3f)
+            {
+                yield return null;
+                gunModeWait += Time.unscaledDeltaTime;
+            }
+            var ranged = pkaItem.GetComponent<RangedWeapon>();
+            int shotsBefore = ranged != null ? ranged.ShotsFired : -1;
+            int swingsBefore = weapon.SwingsStarted;
+            yield return PointAt((Vector2)hands.transform.position + Vector2.right * 2f);
+            weapon.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.Quick);
+            yield return null;
+            Check(ranged != null && ranged.ShotsFired == shotsBefore + 1
+                && weapon.SwingsStarted == swingsBefore,
+                $"non-melee PKA trigger fires exactly once without entering melee path (shots {shotsBefore}->{ranged?.ShotsFired}, swings {swingsBefore}->{weapon.SwingsStarted})");
+            int shotsBeforeMelee = ranged != null ? ranged.ShotsFired : -1;
+            yield return PressKey(Key.X); // Put the PKA in the off-hand; bat becomes active.
+            yield return new WaitForSecondsRealtime(1.7f);
+            var resourceInvariantTarget = MakeTarget("melee preserves ranged shot resource", (Vector2)hands.transform.position + Vector2.up * .4f, false);
+            yield return PointAt(resourceInvariantTarget.transform.position);
+            yield return TapPrimary();
+            yield return new WaitForSecondsRealtime(.25f);
+            Check(weapon.HasActiveMeleeWeapon && ranged != null && ranged.ShotsFired == shotsBeforeMelee
+                && Approximately(resourceInvariantTarget.GetComponent<Health>().CurrentHP, 82f),
+                $"melee hit leaves off-hand PKA shot resource unchanged ({shotsBeforeMelee}->{ranged?.ShotsFired})");
+            DestroyTarget(resourceInvariantTarget);
+        }
 
         Debug.Log(ok ? "BASEBALL_BAT_COMBAT_PASS" : "BASEBALL_BAT_COMBAT_FAIL");
         Application.Quit(ok ? 0 : 1);
@@ -334,6 +631,11 @@ public class BaseballBatCombatTest : MonoBehaviour
     {
         int[] originalPlayerOrders = PlayerSortingOrders();
         yield return PointAt(player + direction * 1.2f);
+        if (!weapon.gameObject.activeInHierarchy)
+        {
+            Check(false, $"bat shove fixture is active before {label} input");
+            yield break;
+        }
         yield return TapSecondary();
         var shoveVisual = GameObject.Find("Active bat shove");
         Check(weapon.IsBatShoving && Vector2.Dot(weapon.LastAttackDirection, direction) > .9f && shoveVisual != null,
@@ -362,7 +664,9 @@ public class BaseballBatCombatTest : MonoBehaviour
             $"{label} bat shove clears its temporary visual after recovery");
         Check(PlayerSortingOrdersEqual(originalPlayerOrders),
             $"{label} bat shove leaves player sorting unchanged after recovery");
-        yield return new WaitForSecondsRealtime(.75f);
+        // The shared melee gate uses the configured 1.6 s shove recovery; wait it out before
+        // issuing another cardinal-direction check so the fixture tests direction, not cooldown.
+        yield return new WaitForSecondsRealtime(1.7f);
     }
 
     void CheckShoveBehindPlayer(string phase)
@@ -370,6 +674,11 @@ public class BaseballBatCombatTest : MonoBehaviour
         var shoveVisual = GameObject.Find("Active bat shove");
         var shoveRenderer = shoveVisual != null ? shoveVisual.GetComponent<SpriteRenderer>() : null;
         bool behindEveryPlayerSprite = shoveRenderer != null;
+        if (shoveRenderer == null)
+        {
+            Check(false, "bat shove visual exists during " + phase);
+            return;
+        }
         foreach (var playerRenderer in PlayerRenderers())
         {
             behindEveryPlayerSprite &= playerRenderer != null
@@ -437,6 +746,30 @@ public class BaseballBatCombatTest : MonoBehaviour
         }
         var health = target.AddComponent<Health>();
         JsonUtility.FromJsonOverwrite("{\"maxHP\":100}", health);
+        target.SetActive(true);
+        Physics2D.SyncTransforms();
+        return target;
+    }
+
+    GameObject MakeDynamicMobTarget(string name, Vector2 position)
+    {
+        var target = new GameObject(name);
+        target.SetActive(false);
+        target.transform.position = position;
+        var body = target.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Dynamic;
+        body.gravityScale = 0f;
+        body.constraints = RigidbodyConstraints2D.FreezeRotation;
+        var box = target.AddComponent<BoxCollider2D>();
+        box.size = new Vector2(.3f, .3f);
+        box.isTrigger = true; // Keep probe impulses free of player-collider contact damping.
+        var health = target.AddComponent<Health>();
+        JsonUtility.FromJsonOverwrite("{\"maxHP\":100}", health);
+        var renderer = target.AddComponent<SpriteRenderer>();
+        var movement = target.AddComponent<MobMovement>();
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(MobMovement).GetField("mobBody", flags).SetValue(movement, body);
+        typeof(MobMovement).GetField("mobRenderer", flags).SetValue(movement, renderer);
         target.SetActive(true);
         Physics2D.SyncTransforms();
         return target;

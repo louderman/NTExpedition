@@ -239,6 +239,15 @@ public class MobMovement : MonoBehaviour
         // probably will be expanded to include other things.
         // for now, only shove matters.
         mobBody.AddForce(impulseVector * KnockbackScale, ForceMode2D.Impulse);
+        if (shoveDuration <= 0f)
+        {
+            // Keep the applied impulse from being erased by FixedUpdate's idle/chase branch.
+            // Recoil is movement ownership, not a stun: isStunned and the stun animation remain untouched.
+            isRecoiling = true;
+            if (recoilCoroutine != null) StopCoroutine(recoilCoroutine);
+            recoilCoroutine = StartCoroutine(RecoverFromKnockback(0.12f));
+            return;
+        }
         Quaternion startingRotation = mobRenderer.transform.localRotation;
         Quaternion finalRotation;
         if(isStunned == true)

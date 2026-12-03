@@ -10,6 +10,11 @@ public class WeaponController : MonoBehaviour
     private ActionManager actionManager;
     private Rigidbody2D playerBody;
     private bool weaponAttackDebounce;
+    // One authoritative melee gate for primary and secondary actions on this controlled player.
+    // It is held from charge start through release, then until the action's recovery expires.
+    private float meleeActionReadyAt;
+    private bool meleeActionPending;
+    private bool canceledChargeUntilRelease;
     private bool weaponCharging;
     private float chargeStartedAt;
     private Coroutine swingCoroutine;
@@ -180,15 +185,35 @@ public class WeaponController : MonoBehaviour
     {
         if (attackContext == AttackPower.CancelCharge)
         {
+            if (weaponCharging || (unarmedFallback != null && unarmedFallback.IsCharging))
+                canceledChargeUntilRelease = true;
             weaponCharging = false;
+            meleeActionPending = false;
             unarmedFallback?.ApplyInput(attackType, attackContext);
             return;
         }
 
+        // A cancellation (mode/UI/hand/weapon change) consumes the matching release. It must not
+        // reinterpret that release as a fresh Quick attack on whatever weapon is now selected.
+        if (attackType == AttackType.PrimaryAttack && canceledChargeUntilRelease)
+        {
+            // BeginCharge is a new physical press, not the release belonging to the canceled
+            // charge. A mode/action-map cancellation can suppress the old release callback;
+            // consume that stale guard here so the next press is not swallowed as well.
+            if (attackContext == AttackPower.BeginCharge)
+                canceledChargeUntilRelease = false;
+            else
+            {
+                if (attackContext == AttackPower.Quick || attackContext == AttackPower.Charged)
+                    canceledChargeUntilRelease = false;
+                return;
+            }
+        }
         if (playerMovement == null || !playerMovement.combatMode || playerMovement.IsSwitchingMode) return;
         var ranged = ActiveRangedWeapon;
         if (ranged != null)
         {
+            // Preserve gun fire/wield behavior. This gate governs melee and shove, not firearm cadence.
             if (attackType == AttackType.SecondaryAttack)
             {
                 if (!TryToggleTwoHandWield()) unarmedFallback?.ApplyInput(attackType, attackContext);
@@ -198,9 +223,6 @@ public class WeaponController : MonoBehaviour
             Vector2 rangedDirection = AimDirection();
             float multiplier = GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f;
             bool wielded = handSystem.IsTwoHandWielded(ActiveItem);
-            // FireAttempt (not TryFire) so a refusal can be told apart from an empty chamber: everything
-            // that should NOT happen on a one-handed trigger pull - shell spent, pellet launched, gunshot
-            // played, muzzle flashed - is gated inside the attempt before any of it runs.
             var outcome = ranged.FireAttempt((Vector2)transform.position + rangedDirection * .65f,
                 rangedDirection, playerBody, multiplier, wielded);
             if (outcome == RangedWeapon.FireOutcome.Fired)
@@ -209,62 +231,72 @@ public class WeaponController : MonoBehaviour
                 ShowWieldRefusal(ActiveItem);
             return;
         }
+
         var weapon = ActiveWeaponDefinition;
-        if (weapon == null)
-        {
-            unarmedFallback?.ApplyInput(attackType, attackContext);
-            return;
-        }
+        bool unarmed = weapon == null;
         if (attackType == AttackType.SecondaryAttack)
         {
-            // A shove is a different body movement: it must not fire while a swing is being wound up, or
-            // the charge would silently survive and release as a charged swing from a shove press.
-            weaponCharging = false;
+            if (weaponCharging || (unarmedFallback != null && unarmedFallback.IsCharging)
+                || meleeActionPending || Time.time < meleeActionReadyAt) return;
+            // Close the same gate BEFORE invoking shove; callback order cannot let a primary through.
+            meleeActionPending = true;
             bool shoved = unarmedFallback != null
-                && unarmedFallback.ApplyInput(attackType, attackContext, showShoveFx: false);
-            if (shoved)
+                && unarmedFallback.ApplyInput(attackType, attackContext, showShoveFx: unarmed);
+            if (!shoved) { meleeActionPending = false; return; }
+            float recovery = unarmedFallback.CurrentShoveCooldown;
+            meleeActionReadyAt = Time.time + recovery;
+            meleeActionPending = false;
+            if (weapon != null)
             {
-                Vector2 shoveDirection = AimDirection();
-                batShoveCoroutine = StartCoroutine(BatShove(weapon, shoveDirection));
+                weaponAttackDebounce = true;
+                StartCoroutine(Cooldown(recovery));
+                batShoveCoroutine = StartCoroutine(BatShove(weapon, AimDirection()));
             }
+            return;
+        }
+
+        if (attackContext == AttackPower.BeginCharge)
+        {
+            if (meleeActionPending || Time.time < meleeActionReadyAt || weaponAttackDebounce) return;
+            meleeActionPending = true;
+            if (unarmed) unarmedFallback?.ApplyInput(attackType, attackContext);
+            else { weaponCharging = true; chargeStartedAt = Time.time; }
             return;
         }
 
         float chargedFraction = 0f;
-        if (attackContext == AttackPower.BeginCharge)
-        {
-            if (!weaponAttackDebounce)
-            {
-                weaponCharging = true;
-                chargeStartedAt = Time.time;
-            }
-            return;
-        }
-
         if (attackContext == AttackPower.Charged)
         {
-            bool wasCharging = weaponCharging;
+            if (!meleeActionPending) return;
+            bool wasCharging = unarmed ? unarmedFallback != null && unarmedFallback.IsCharging : weaponCharging;
             weaponCharging = false;
-            // Releasing inside the charge window without ever starting a charge (a tap already resolved
-            // the swing, or a modal guard cancelled it) must not produce a second attack.
-            if (!wasCharging || weaponAttackDebounce) return;
-            chargedFraction = ChargeFraction(Time.time - chargeStartedAt);
+            if (!wasCharging || weaponAttackDebounce) { meleeActionPending = false; return; }
+            chargedFraction = unarmed ? unarmedFallback.ChargeFraction01 : ChargeFraction(Time.time - chargeStartedAt);
         }
         else if (attackContext == AttackPower.Quick)
         {
+            if (!meleeActionPending) return;
             weaponCharging = false;
         }
 
-        if (weaponAttackDebounce) return;
+        if (!meleeActionPending || Time.time < meleeActionReadyAt || weaponAttackDebounce) return;
+        float recoveryTime = unarmed ? unarmedFallback.CurrentAttackCooldown : weapon.MeleeCooldown;
+        if (unarmed)
+        {
+            bool hitAction = unarmedFallback != null && unarmedFallback.ApplyInput(attackType, attackContext);
+            meleeActionPending = false;
+            if (hitAction) meleeActionReadyAt = Time.time + recoveryTime;
+            return;
+        }
         Vector2 direction = AimDirection();
         weaponAttackDebounce = true;
+        meleeActionReadyAt = Time.time + recoveryTime;
+        meleeActionPending = false;
         float damageScale = Mathf.Lerp(1f, weapon.MeleeSettings?.chargedDamageMultiplier ?? chargedDamageMultiplier,
             chargedFraction);
         float knockbackScale = Mathf.Lerp(1f, chargedKnockbackMultiplier, chargedFraction);
-        if (chargedFraction > 0f)
-            Debug.Log($"Charged bat swing! ({chargedFraction:P0} charge, x{damageScale:0.00} damage)");
         swingCoroutine = StartCoroutine(Swing(weapon, direction, damageScale, knockbackScale, chargedFraction));
-        StartCoroutine(Cooldown(weapon.MeleeCooldown));
+        StartCoroutine(Cooldown(recoveryTime));
     }
 
     // 0 = below the charge threshold (an ordinary strike), 1 = fully charged.
@@ -477,14 +509,16 @@ public class WeaponController : MonoBehaviour
 
     void ApplyMeleeHit(ItemDefinition weapon, Vector2 direction, float damageScale, float knockbackScale)
     {
-        Vector2 center = (Vector2)transform.position + direction * (weapon.MeleeRange * .5f);
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-        var hits = Physics2D.OverlapBoxAll(center, new Vector2(weapon.MeleeRange, .9f), angle);
+        // Bat sweep: circular reach plus the authored swing arc. This is intentionally not a
+        // narrow oriented box, so a broad swing can connect with several targets at once.
+        var hits = Physics2D.OverlapCircleAll(transform.position, weapon.MeleeRange);
+        var forward = direction.normalized;
+        var candidates = new HashSet<Rigidbody2D>();
         // One body, one damage application. OverlapBoxAll returns EVERY collider on a body, so a target
         // carrying a BoxCollider2D plus a CircleCollider2D arrives twice; this set is what makes a single
         // swing deal exactly one hit to it. A body that took no damage never enters the set, so a shared
         // collider cannot suppress a real hit either.
-        var damagedBodies = new HashSet<Rigidbody2D>();
         float buff = GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f;
         // Frontier's IncreaseDamageOnWield (baseball_bat.yml:19-23) has no Unity hook, so it lives on the
         // definition and is applied HERE, only while this exact item is gripped two-handed. That makes the
@@ -495,10 +529,13 @@ public class WeaponController : MonoBehaviour
         int damagedCount = 0;
         foreach (var hit in hits)
         {
-            var body = hit.attachedRigidbody;
-            if (body == null || body == playerBody || !damagedBodies.Add(body)) continue;
+            var body = hit != null ? hit.attachedRigidbody : null;
+            if (body == null || body == playerBody || !candidates.Add(body)) continue;
             var health = body.GetComponent<Health>();
             if (health == null || health.CurrentHP <= 0f) continue;
+            Vector2 toTarget = (Vector2)body.worldCenterOfMass - (Vector2)transform.position;
+            if (toTarget.sqrMagnitude > weapon.MeleeRange * weapon.MeleeRange
+                || Vector2.Angle(forward, toTarget) > weapon.MeleeSwingArc * .5f) continue;
             var movement = body.GetComponent<MobMovement>();
             if (movement != null) movement.OnKnockback(direction * weapon.MeleeKnockback * knockbackScale,
                 weapon.MeleeSettings?.stunDuration ?? .12f);
@@ -590,7 +627,14 @@ public class WeaponController : MonoBehaviour
 
     void CancelWeaponState()
     {
+        bool wasCharging = weaponCharging || (unarmedFallback != null && unarmedFallback.IsCharging);
+        if (wasCharging)
+        {
+            canceledChargeUntilRelease = true;
+            unarmedFallback?.ApplyInput(AttackType.PrimaryAttack, AttackPower.CancelCharge);
+        }
         weaponCharging = false;
+        meleeActionPending = false;
         if (swingCoroutine != null) StopCoroutine(swingCoroutine);
         if (batShoveCoroutine != null) StopCoroutine(batShoveCoroutine);
         swingCoroutine = null;
