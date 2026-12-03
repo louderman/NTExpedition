@@ -6,7 +6,7 @@ Single-player space salvage shooter for **50.033 Game Development and Design**. 
 
 Open this repository in **Unity 6000.6.0f1**. Our [Game Design Document](https://docs.google.com/document/d/1weYnM30BoRGHu19m4mcrVLmyRmSAgmvRpOZj1PDKtE0/edit?tab=t.0) tracks the evolving design, architecture and team responsibilities.
 
-Gameplay tuning lives in [Assets/ScriptableObjects](Assets/ScriptableObjects). Set the round duration in `Game` (180 seconds for three minutes, 300 for five). After the first trip, the shuttle console consumes the required food and water from the ship crate before launching the next round. Hold J or L while dragging the crate to rotate it.
+Gameplay tuning lives in [Assets/ScriptableObjects](Assets/ScriptableObjects).
 
 - [Game Dev Feedback and Next Steps](https://docs.google.com/document/d/1Jvv0Zg2551A3SKUZbhSRa7R0dZLnqMM-s54-zlSdbCU/edit?tab=t.0)
 - [Game Dev Todo List](https://docs.google.com/document/d/1u9niPJRqT-mbYJn-zDxs9Bu3s1oBABp2ga0WbU52nzM/edit?tab=t.0)
