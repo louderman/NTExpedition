@@ -24,6 +24,24 @@ public class HealthUi : MonoBehaviour
     static readonly Color Hurt = new Color(0.96f, 0.66f, 0.16f, 1f);     // project accent orange
     static readonly Color Critical = new Color(0.86f, 0.26f, 0.22f, 1f);
 
+    RectTransform shiftedSlider;
+    Vector2 authoredSliderPosition;
+
+    public RectTransform SliderRect => slider != null ? slider.GetComponent<RectTransform>() : null;
+
+    public void ShiftRight(float pixels)
+    {
+        if (slider == null) return;
+        var rect = slider.GetComponent<RectTransform>();
+        if (rect == null) return;
+        if (rect != shiftedSlider)
+        {
+            shiftedSlider = rect;
+            authoredSliderPosition = rect.anchoredPosition;
+        }
+        rect.anchoredPosition = authoredSliderPosition + new Vector2(pixels, 0f);
+    }
+
     void Start()
     {
         if (health != null && slider != null) DisplayHealth(health.CurrentHP, health.MaxHP);

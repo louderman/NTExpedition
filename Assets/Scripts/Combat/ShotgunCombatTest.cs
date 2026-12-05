@@ -47,12 +47,13 @@ public class ShotgunCombatTest : MonoBehaviour
         Check(ammo != null && ammo.Shells == ShotgunAmmo.Capacity && ShotgunAmmo.Capacity == 2,
             "chamber starts with the source-backed two shells (NFWeaponShotgunDoubleBarreled capacity 2)");
         Check(ranged != null && Mathf.Abs(ranged.FireCooldown - .6667f) < .001f
-            && Mathf.Abs(ranged.ProjectileSpeed - 20f) < .01f && Mathf.Abs(ranged.Damage - 5f) < .01f,
-            "ballistics derive from NFBaseWeaponFrameShotgun (fireRate 1.5, speed 20) and NFPelletShotgun (5)");
-        Check(Mathf.Abs(ShotgunAmmo.PelletSpreadDegrees - 3.75f) < .001f && ShotgunAmmo.PelletCount == 7,
-            "7 pellets in a 3.75 deg fan = ProjectileSpread 7.5 * GunSpreadModifier 0.5");
+            && Mathf.Abs(ranged.ProjectileSpeed - 20f) < .01f && Mathf.Abs(ranged.Damage - 16f) < .01f
+            && Mathf.Abs(ranged.Knockback - 2f) < .01f,
+            "balanced shotgun ballistics (fireCooldown 0.6667, speed 20, 16 dmg/pellet, 2 knockback)");
+        Check(Mathf.Abs(ranged.PelletSpreadDegrees - 24f) < .01f && ranged.PelletCount == 10,
+            "10 pellets in a 24 deg room-clearing fan");
         Check(ranged != null && ranged.SupportsTwoHandedUse && ranged.WieldedSpreadDegrees < ranged.OneHandedSpreadDegrees,
-            "wielding tightens the fan (minAngle 3.4 vs maxAngle 17)");
+            "wielding tightens aim spread (wielded < one-handed)");
         Check(ranged.MuzzleFlashSprite != null && ranged.ProjectileSprite != null
             && ranged.FireSound != null && ammo != null
             && ammo.GetComponent<ShotgunAmmo>() != null,
@@ -69,6 +70,7 @@ public class ShotgunCombatTest : MonoBehaviour
 
         yield return PressKey(Key.Digit1);
         Check(movement.combatMode, "combat mode toggles through PlayerInput");
+        yield return WaitForModeSwitch(movement);
 
         // ------------------------------------------------ GunRequiresWield
         Vector2 player = hands.transform.position;
@@ -97,11 +99,11 @@ public class ShotgunCombatTest : MonoBehaviour
         Check(ranged.FireSound != null && ammo.InsertClip != null && ammo.RackClip != null
             && ammo.EmptyClip != null && ammo.EjectClip != null,
             "every audio slot resolves to a real clip (fire, insert, rack, empty, casing)");
-        // 7 pellets x 5 Piercing = 35. The fan is +-1.875 deg around a +-3.4 deg aim drift, so at this range
-        // every pellet lands on the target box; the HP delta therefore IS the pellet arithmetic.
+        // 10 pellets x 16 = 160. At 1.35u (0.70u from muzzle), the 24 deg fan spans +-0.149u (at most +-0.181u
+        // with +-2.5 deg aim jitter), so all 10 pellets land on the 0.45-wide target box (200 HP -> 40 HP).
         yield return new WaitForSecondsRealtime(.25f);
-        Check(Mathf.Abs(target.GetComponent<Health>().CurrentHP - 65f) < .01f,
-            "one shell applies 7 pellets x 5 damage = 35 to the target (HP " +
+        Check(Mathf.Abs(target.GetComponent<Health>().CurrentHP - 40f) < .01f,
+            "one shell applies 10 pellets x 16 damage = 160 to the target (HP " +
             target.GetComponent<Health>().CurrentHP + ")");
         Check(GameObject.FindObjectsByType<ShotgunShell>(FindObjectsSortMode.None)
             .Count(s => s.Spent) >= 1, "firing ejects a spent casing");
@@ -110,9 +112,27 @@ public class ShotgunCombatTest : MonoBehaviour
             "the spent cartridge is consumed, not parked as a child of the gun");
         yield return Capture("shotgun-fire-1.png", .06f);
 
+        // Fire #2: room-clearing spread & knockback against two laterally separated MobMovement targets.
+        target.SetActive(false);
+        Vector2 perp = new Vector2(-aimVector.y, aimVector.x);
+        var spreadLeft = MakeDynamicMobTarget("shotgun spread left", player + aimVector * 1.55f - perp * .22f, 200);
+        var spreadRight = MakeDynamicMobTarget("shotgun spread right", player + aimVector * 1.55f + perp * .22f, 200);
+        yield return PointAt(player + aimVector * 1.55f);
         yield return new WaitForSecondsRealtime(ranged.FireCooldown + .05f);
         yield return TapPrimary();
         Check(ranged.ShotsFired == 2 && ammo.Shells == 0, "second shot empties the two-shell chamber");
+        yield return new WaitForSecondsRealtime(.08f);
+        float leftVel = spreadLeft.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        float rightVel = spreadRight.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        float leftDmg = 200f - spreadLeft.GetComponent<Health>().CurrentHP;
+        float rightDmg = 200f - spreadRight.GetComponent<Health>().CurrentHP;
+        Check(leftDmg > 0f && rightDmg > 0f && leftVel > .25f && rightVel > .25f,
+            $"wide 24 deg shotgun blast damages and knocks back both laterally offset mobs (left={leftDmg:0}dmg/{leftVel:0.00}vel, right={rightDmg:0}dmg/{rightVel:0.00}vel)");
+        Destroy(spreadLeft);
+        Destroy(spreadRight);
+        target.SetActive(true);
+        Physics2D.SyncTransforms();
+        yield return PointAt(target.transform.position);
 
         // ------------------------------------------------ empty trigger
         yield return new WaitForSecondsRealtime(ranged.FireCooldown + .05f);
@@ -220,6 +240,7 @@ public class ShotgunCombatTest : MonoBehaviour
         // Picking up is refused in combat mode by design, so leave combat mode first, as a player would.
         yield return PressKey(Key.Digit1);
         Check(!movement.combatMode, "combat mode toggles back off");
+        yield return WaitForModeSwitch(movement);
         yield return new WaitForSecondsRealtime(.05f);
         Physics2D.SyncTransforms();
         Check(hands.TryPickup(gunItem), "the dropped shotgun is reacquired through the normal pickup path");
@@ -336,10 +357,43 @@ public class ShotgunCombatTest : MonoBehaviour
         var box = target.AddComponent<BoxCollider2D>();
         box.size = new Vector2(.45f, .45f);
         var health = target.AddComponent<Health>();
-        JsonUtility.FromJsonOverwrite("{\"maxHP\":100}", health);
+        JsonUtility.FromJsonOverwrite("{\"maxHP\":200}", health);
         target.SetActive(true);
         Physics2D.SyncTransforms();
         return target;
+    }
+
+    GameObject MakeDynamicMobTarget(string name, Vector2 position, int maxHealth)
+    {
+        var target = new GameObject(name);
+        target.SetActive(false);
+        target.transform.position = position;
+        var body = target.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Dynamic;
+        body.gravityScale = 0f;
+        body.constraints = RigidbodyConstraints2D.FreezeRotation;
+        var box = target.AddComponent<BoxCollider2D>();
+        box.size = new Vector2(.36f, .36f);
+        var renderer = target.AddComponent<SpriteRenderer>();
+        var health = target.AddComponent<Health>();
+        JsonUtility.FromJsonOverwrite("{\"maxHP\":" + maxHealth + "}", health);
+        var mob = target.AddComponent<MobMovement>();
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(MobMovement).GetField("mobBody", flags).SetValue(mob, body);
+        typeof(MobMovement).GetField("mobRenderer", flags).SetValue(mob, renderer);
+        target.SetActive(true);
+        Physics2D.SyncTransforms();
+        return target;
+    }
+
+    IEnumerator WaitForModeSwitch(PlayerMovement movement)
+    {
+        float waited = 0f;
+        while (movement.IsSwitchingMode && waited < 3f)
+        {
+            yield return null;
+            waited += Time.unscaledDeltaTime;
+        }
     }
 
     IEnumerator PressKey(Key key)

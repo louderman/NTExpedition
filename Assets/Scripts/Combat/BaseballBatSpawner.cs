@@ -401,12 +401,12 @@ public class BaseballBatCombatTest : MonoBehaviour
         yield return PointAt(unarmedTarget.transform.position);
         yield return TapPrimary();
         yield return new WaitForSecondsRealtime(.25f);
-        Check(Approximately(unarmedTarget.GetComponent<Health>().CurrentHP, 90f),
-            "empty active hand falls back to existing unarmed damage");
+        Check(Approximately(unarmedTarget.GetComponent<Health>().CurrentHP, 98f),
+            "empty active hand falls back to low unarmed damage (2)");
         DestroyTarget(unarmedTarget);
 
         // Fist target selection regression: both living targets overlap the jab lane and each has
-        // duplicate colliders; only the nearest body may lose the ordinary 10 damage.
+        // duplicate colliders; only the nearest body may lose the ordinary 2 damage.
         yield return new WaitForSecondsRealtime(.8f);
         var fistNearTarget = MakeTarget("fist nearest target", player + Vector2.right * .2f, true);
         var fistFarTarget = MakeTarget("fist farther target", player + Vector2.right * .42f, true);
@@ -415,7 +415,7 @@ public class BaseballBatCombatTest : MonoBehaviour
         yield return new WaitForSecondsRealtime(.25f);
         float fistNearDamage = 100f - fistNearTarget.GetComponent<Health>().CurrentHP;
         float fistFarDamage = 100f - fistFarTarget.GetComponent<Health>().CurrentHP;
-        Check(Mathf.Abs(fistNearDamage - 10f) < .5f && fistFarDamage < .5f,
+        Check(Mathf.Abs(fistNearDamage - 2f) < .5f && fistFarDamage < .5f,
             $"fist selects exactly nearest target once despite duplicate colliders (near {fistNearDamage:0.0}, far {fistFarDamage:0.0})");
         DestroyTarget(fistNearTarget);
         DestroyTarget(fistFarTarget);
@@ -446,12 +446,17 @@ public class BaseballBatCombatTest : MonoBehaviour
         // receiver, so this observes the impulse path rather than only damage.
         yield return new WaitForSecondsRealtime(1.1f);
         var normalFistBodyTarget = MakeDynamicMobTarget("normal fist impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        var normalFistMob = normalFistBodyTarget.GetComponent<MobMovement>();
+        bool fistInterruptedMob = false;
+        normalFistMob.Interrupted += () => fistInterruptedMob = true;
         yield return PointAt(normalFistBodyTarget.transform.position);
         yield return TapPrimary();
         yield return new WaitForSecondsRealtime(.08f);
         float normalFistImpulse = normalFistBodyTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
         Debug.Log($"IMPULSE_PROBE ordinary fist hp={normalFistBodyTarget.GetComponent<Health>().CurrentHP:0.0} velocity={normalFistBodyTarget.GetComponent<Rigidbody2D>().linearVelocity} pos={normalFistBodyTarget.transform.position}");
         Check(normalFistImpulse > .05f, $"ordinary fist applies observable physical knockback ({normalFistImpulse:0.00})");
+        Check(!normalFistMob.isStunned && !fistInterruptedMob,
+            "unarmed punch causes no attack stun and does not interrupt enemy attacks");
         DestroyTarget(normalFistBodyTarget);
 
         yield return new WaitForSecondsRealtime(1.1f);
@@ -466,13 +471,7 @@ public class BaseballBatCombatTest : MonoBehaviour
 
         // ------------------------------------------------ charged punch
         // UnarmedCombat carries the same charge contract as the bat: minimumChargeTime gates it, and the
-        // release scales attackDamage (10 -> 20) and the knockback. This is the only executable coverage the
-        // unarmed charge has ever had.
-        //
-        // Hold length is chargeFullTime + 0.25 s, comfortably past the full-charge point, so the multiplier is
-        // exactly the cap. The tolerance is 0.5 rather than 0.01 because Health currentHP is a float: the
-        // damage arrives as 10 * 2.0 and accumulates float error (~0.2 in this build), so an exact-equality
-        // assertion would be testing float rounding, not mechanics.
+        // release scales attackDamage (2 -> 4) and the knockback.
         yield return new WaitForSecondsRealtime(1.1f);
         var punchTarget = MakeTarget("charged punch target", player + Vector2.up * .4f, true);
         yield return PointAt(punchTarget.transform.position);
@@ -488,19 +487,19 @@ public class BaseballBatCombatTest : MonoBehaviour
         yield return Capture("charged-punch-release.png", 0f);
         yield return new WaitForSecondsRealtime(.19f);
         float punchDamage = 100f - punchTarget.GetComponent<Health>().CurrentHP;
-        Check(Mathf.Abs(punchDamage - 20f) < .5f,
-            "a fully charged punch deals x2 damage once (20, not 10, not 40): dealt " + punchDamage.ToString("0.00"));
+        Check(Mathf.Abs(punchDamage - 4f) < .5f,
+            "a fully charged punch deals x2 damage once (4, not 2, not 8): dealt " + punchDamage.ToString("0.00"));
         DestroyTarget(punchTarget);
 
-        // An early release must not be a charged punch: 10 damage, applied once.
+        // An early release must not be a charged punch: 2 damage, applied once.
         yield return new WaitForSecondsRealtime(1.1f);
         var jabTarget = MakeTarget("early punch target", player + Vector2.up * .4f, true);
         yield return PointAt(jabTarget.transform.position);
         yield return HoldPrimary(.08f);
         yield return new WaitForSecondsRealtime(.25f);
         float jabDamage = 100f - jabTarget.GetComponent<Health>().CurrentHP;
-        Check(Mathf.Abs(jabDamage - 10f) < .5f,
-            "an early punch release is an ordinary 10-damage jab, applied once: dealt " + jabDamage.ToString("0.00"));
+        Check(Mathf.Abs(jabDamage - 2f) < .5f,
+            "an early punch release is an ordinary 2-damage jab, applied once: dealt " + jabDamage.ToString("0.00"));
         DestroyTarget(jabTarget);
 
         // A hand swap while a charge is held must cancel it; the later release must not hit.
@@ -536,18 +535,62 @@ public class BaseballBatCombatTest : MonoBehaviour
             "empty-hand shove does not create the bat visual");
         Check(GameObject.Find("DisarmFX(Clone)") != null,
             "empty-hand shove retains the existing particle effect");
+        float unarmedShoveVelocity = unarmedShoveBody.linearVelocity.magnitude;
         Check(!unarmedShoveTarget.GetComponent<MobMovement>().isStunned
-            && unarmedShoveBody.linearVelocity.magnitude > .05f
+            && unarmedShoveVelocity > .05f
             && !unarmedShoveSecondTarget.GetComponent<MobMovement>().isStunned
             && unarmedShoveSecondBody.linearVelocity.magnitude < .05f,
-            $"unarmed shove hits only nearest target and causes no MobMovement stun (near={unarmedShoveBody.linearVelocity.magnitude:0.00}, far={unarmedShoveSecondBody.linearVelocity.magnitude:0.00}, stunned={unarmedShoveTarget.GetComponent<MobMovement>().isStunned}/{unarmedShoveSecondTarget.GetComponent<MobMovement>().isStunned})");
+            $"unarmed shove hits only nearest target and causes no MobMovement stun (near={unarmedShoveVelocity:0.00}, far={unarmedShoveSecondBody.linearVelocity.magnitude:0.00}, stunned={unarmedShoveTarget.GetComponent<MobMovement>().isStunned}/{unarmedShoveSecondTarget.GetComponent<MobMovement>().isStunned})");
         DestroyTarget(unarmedShoveTarget);
         DestroyTarget(unarmedShoveSecondTarget);
 
-        yield return new WaitForSecondsRealtime(.85f);
+        // Unarmed shove reaches 1.0u (target box centered at 1.05u overlaps [0.90, 1.00]).
+        yield return new WaitForSecondsRealtime(1.7f);
+        var unarmedFarShoveTarget = MakeDynamicMobTarget("unarmed far shove target", (Vector2)hands.transform.position + Vector2.up * 1.05f);
+        yield return PointAt(unarmedFarShoveTarget.transform.position);
+        yield return TapSecondary();
+        yield return new WaitForFixedUpdate();
+        Check(unarmedFarShoveTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude > .05f,
+            "unarmed shove reaches target at 1.05u");
+        DestroyTarget(unarmedFarShoveTarget);
+
+        yield return new WaitForSecondsRealtime(1.7f);
         yield return PressKey(Key.X);
         Check(hands.HeldItem(hands.CurrentHandSlot) == bat && weapon.HasActiveMeleeWeapon,
             "switching back restores held bat without duplication");
+
+        // Bat shove: stronger knockback than unarmed, shorter range (misses 1.05u), and zero stun (no corner stunlock).
+        var batCloseShoveTarget = MakeDynamicMobTarget("bat close shove target", (Vector2)hands.transform.position + Vector2.up * .4f);
+        yield return PointAt(batCloseShoveTarget.transform.position);
+        yield return TapSecondary();
+        yield return new WaitForFixedUpdate();
+        float batShoveVelocity = batCloseShoveTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Check(!batCloseShoveTarget.GetComponent<MobMovement>().isStunned && batShoveVelocity > unarmedShoveVelocity * 1.25f,
+            $"bat shove knocks back harder than unarmed without stunning ({batShoveVelocity:0.00} vs {unarmedShoveVelocity:0.00})");
+        DestroyTarget(batCloseShoveTarget);
+
+        yield return new WaitForSecondsRealtime(1.7f);
+        var batFarShoveTarget = MakeDynamicMobTarget("bat far shove target", (Vector2)hands.transform.position + Vector2.up * 1.05f);
+        yield return PointAt(batFarShoveTarget.transform.position);
+        yield return TapSecondary();
+        yield return new WaitForFixedUpdate();
+        Check(batFarShoveTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude < .05f,
+            $"bat shove has shorter range than unarmed and misses target at 1.05u (vel={batFarShoveTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude:0.00})");
+        DestroyTarget(batFarShoveTarget);
+
+        // Two-handed bat damage: wielding the bat raises damage from 18 -> 27 (1.5x).
+        yield return new WaitForSecondsRealtime(1.7f);
+        yield return PressKey(Key.Z);
+        Check(hands.IsTwoHandWielded(bat), "Z two-hands the bat for damage comparison");
+        var twoHandBatTarget = MakeTarget("two-handed bat target", (Vector2)hands.transform.position + Vector2.right * 1.05f, false);
+        yield return PointAt(twoHandBatTarget.transform.position);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.35f);
+        float twoHandDamage = 100f - twoHandBatTarget.GetComponent<Health>().CurrentHP;
+        Check(Mathf.Abs(twoHandDamage - 27f) < .5f,
+            $"two-handed bat deals 27 damage (1.5x 1H): dealt {twoHandDamage:0.00}");
+        DestroyTarget(twoHandBatTarget);
+        yield return PressKey(Key.Z);
 
         yield return new WaitForSecondsRealtime(1.7f);
         var normalBatBodyTarget = MakeDynamicMobTarget("normal bat impulse target", (Vector2)hands.transform.position + Vector2.up * .4f);

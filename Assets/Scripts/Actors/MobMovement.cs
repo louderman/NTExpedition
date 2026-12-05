@@ -28,6 +28,8 @@ public class MobMovement : MonoBehaviour
     [SerializeField, Min(0.1f)] private float deaggroRadius = 10f;
     [SerializeField, Min(0.1f)] private float repathInterval = 0.3f;
     [SerializeField] private Tilemap navigationFloor;
+    [SerializeField, Min(0.05f)] private float waypointReachDistance = 0.18f;
+    [SerializeField, Min(0.1f)] private float stuckRepathDelay = 0.4f;
     public bool IsAggroed { get; private set; }
     public bool IsLethal => lethal && !isStunned;
     public bool CanAct => isActiveAndEnabled && !isStunned && !isRecoiling;
@@ -37,11 +39,17 @@ public class MobMovement : MonoBehaviour
     internal Vector2? AttackVelocity { get; set; }
     internal Vector2? SupportDestination { get; set; }
     public event Action Interrupted;
+    private static readonly List<MobMovement> ActiveMobs = new();
     private GridPathfinder pathfinder;
     private Collider2D bodyCollider;
     private readonly List<Vector2> path = new();
     private int waypoint;
     private float nextPathTime;
+    private Vector2 lastProgressPosition;
+    private float stuckTimer;
+    private float avoidBoostUntil;
+    private float forcePathUntil;
+    private Vector2 lastRequestedTarget;
     private enum Facing { South, North, East, West };
     private Facing facing;
     private bool windingUp;
@@ -64,11 +72,24 @@ public class MobMovement : MonoBehaviour
         EnsurePathfinder();
     }
 
+    void OnEnable()
+    {
+        if (!ActiveMobs.Contains(this)) ActiveMobs.Add(this);
+        ResetRoute();
+    }
+
+    void OnDisable()
+    {
+        ActiveMobs.Remove(this);
+    }
+
     void OnValidate()
     {
         aggroRadius = Mathf.Max(0.1f, aggroRadius);
         deaggroRadius = Mathf.Max(aggroRadius + 0.1f, deaggroRadius);
         repathInterval = Mathf.Max(0.1f, repathInterval);
+        waypointReachDistance = Mathf.Max(0.05f, waypointReachDistance);
+        stuckRepathDelay = Mathf.Max(0.1f, stuckRepathDelay);
     }
     void Start()
     {
@@ -76,6 +97,17 @@ public class MobMovement : MonoBehaviour
             SetTarget(FindAnyObjectByType<ExpeditionerStateController>()?.gameObject);
         recoveryCoroutine = null;
         uprightRotation = mobRenderer.transform.localRotation;
+        lastProgressPosition = mobBody != null ? mobBody.position : (Vector2)transform.position;
+        stuckTimer = 0f;
+    }
+
+    void ResetRoute()
+    {
+        path.Clear();
+        waypoint = 0;
+        nextPathTime = 0f;
+        stuckTimer = 0f;
+        lastProgressPosition = mobBody != null ? mobBody.position : (Vector2)transform.position;
     }
 
     public void SetTarget(GameObject target)
@@ -85,8 +117,7 @@ public class MobMovement : MonoBehaviour
         HoldPosition = false;
         AttackVelocity = null;
         SupportDestination = null;
-        path.Clear();
-        nextPathTime = 0f;
+        ResetRoute();
     }
 
     public void SetNavigationFloor(Tilemap floor)
@@ -94,8 +125,7 @@ public class MobMovement : MonoBehaviour
         if (floor == null || floor.gameObject.scene != gameObject.scene) return;
         navigationFloor = floor;
         pathfinder = new GridPathfinder(navigationFloor);
-        path.Clear();
-        nextPathTime = 0f;
+        ResetRoute();
     }
 
     bool EnsurePathfinder()
@@ -142,10 +172,7 @@ public class MobMovement : MonoBehaviour
             ? distance <= Mathf.Max(deaggroRadius + DetectionRange - aggroRadius, DetectionRange + 0.1f)
             : distance <= DetectionRange);
         if (!IsAggroed || !wasAggroed)
-        {
-            path.Clear();
-            nextPathTime = 0f;
-        }
+            ResetRoute();
 
         // Chase and idle must both leave shove and recoil velocity alone.
         if (isStunned || isRecoiling) return;
@@ -159,7 +186,7 @@ public class MobMovement : MonoBehaviour
             Vector2 center = bodyCollider.bounds.center;
             Vector2 stepEnd = center + attackVelocity * Time.fixedDeltaTime;
             mobBody.linearVelocity = attackVelocity != Vector2.zero && EnsurePathfinder() &&
-                pathfinder.CanTravel(center, stepEnd, bodyCollider.bounds.size)
+                pathfinder.CanTravel(center, stepEnd, bodyCollider.bounds.size, bodyCollider)
                 ? attackVelocity : Vector2.zero;
             return;
         }
@@ -179,18 +206,54 @@ public class MobMovement : MonoBehaviour
         Vector2 size = bodyCollider.bounds.size;
         Vector2 target = (SupportDestination ?? (Vector2)protagObject.transform.position) +
             (position - (Vector2)transform.position);
+
+        if ((target - lastRequestedTarget).sqrMagnitude > 0.35f * 0.35f)
+        {
+            path.Clear();
+            waypoint = 0;
+            nextPathTime = 0f;
+            lastRequestedTarget = target;
+        }
+
+        Vector2 progressPosition = mobBody.position;
+        if (Vector2.Distance(progressPosition, lastProgressPosition) >= 0.08f)
+        {
+            lastProgressPosition = progressPosition;
+            stuckTimer = 0f;
+        }
+        else
+        {
+            stuckTimer += Time.fixedDeltaTime;
+            if (stuckTimer >= stuckRepathDelay)
+            {
+                path.Clear();
+                waypoint = 0;
+                nextPathTime = 0f;
+                stuckTimer = 0f;
+                avoidBoostUntil = Time.time + 0.8f;
+                if (Vector2.Distance(position, target) > 0.9f)
+                    forcePathUntil = Time.time + 1.0f;
+            }
+        }
+
         Vector2 destination = target;
-        if (!pathfinder.CanTravel(position, target, size))
+        bool useDirect = Time.time >= forcePathUntil &&
+            pathfinder.CanTravelDirect(position, target, size, bodyCollider);
+        if (!useDirect)
         {
             if (Time.time >= nextPathTime)
             {
-                pathfinder.FindPath(position, target, size, path);
-                // Rejoining a route must not send us back to the centre of the previous cell.
-                waypoint = path.Count > 1 && pathfinder.CanTravel(position, path[1], size) ? 1 : 0;
+                pathfinder.FindPath(position, target, size, path, bodyCollider);
+                // Skip the start cell only when the next cell has full corner clearance and lies ahead.
+                waypoint = path.Count > 1 &&
+                    pathfinder.CanTravelDirect(position, path[1], size, bodyCollider) &&
+                    Vector2.Dot(path[1] - position, path[1] - path[0]) > 0f ? 1 : 0;
                 nextPathTime = Time.time + repathInterval;
             }
+            float clearanceMargin = Mathf.Min(0.5f - size.x * 0.5f, 0.5f - size.y * 0.5f);
+            float effectiveReach = Mathf.Clamp(clearanceMargin * 0.75f, 0.04f, waypointReachDistance);
             while (waypoint < path.Count &&
-                Vector2.Distance(position, path[waypoint]) <= 0.08f) waypoint++;
+                Vector2.Distance(position, path[waypoint]) <= effectiveReach) waypoint++;
             if (waypoint >= path.Count)
             {
                 mobBody.linearVelocity = Vector2.zero;
@@ -201,29 +264,180 @@ public class MobMovement : MonoBehaviour
         else
         {
             path.Clear();
+            waypoint = 0;
             nextPathTime = 0f;
         }
 
-        Vector2 direction = destination - position;
-        Vector2 step = Vector2.ClampMagnitude(direction, (settings?.movementSpeed ?? moveSpeed) * Time.fixedDeltaTime);
-        if (!pathfinder.CanTravel(position, position + step, size))
+        Vector2 toDestination = destination - position;
+        float distToDest = toDestination.magnitude;
+        if (distToDest <= 0.001f)
         {
             mobBody.linearVelocity = Vector2.zero;
             return;
         }
-        mobBody.linearVelocity = step / Time.fixedDeltaTime;
-        if (direction.sqrMagnitude > 0.001f) Face(direction);
+
+        float speed = settings?.movementSpeed ?? moveSpeed;
+        Vector2 desiredDir = toDestination / distToDest;
+        Vector2 crowdSteer = ComputeCrowdSteering(position, desiredDir, size);
+        Vector2 steeredDir = desiredDir + crowdSteer;
+        if (steeredDir.sqrMagnitude > 0.001f) steeredDir.Normalize();
+        else steeredDir = desiredDir;
+
+        float maxStep = Mathf.Min(distToDest, speed * Time.fixedDeltaTime);
+        Vector2 chosenStep = ResolveTravelStep(position, size, desiredDir, steeredDir, crowdSteer, maxStep);
+        if (chosenStep.sqrMagnitude <= 1e-8f)
+        {
+            path.Clear();
+            nextPathTime = 0f;
+            mobBody.linearVelocity = Vector2.zero;
+            return;
+        }
+        mobBody.linearVelocity = chosenStep / Time.fixedDeltaTime;
+        if (toDestination.sqrMagnitude > 0.001f) Face(toDestination);
     }
 
-    public void OnKnockback(Vector2 impulse, float duration)
+    Vector2 ComputeCrowdSteering(Vector2 position, Vector2 desiredDir, Vector2 size)
     {
-        if (duration <= 0f) return;
-        Interrupted?.Invoke();
+        float myRadius = Mathf.Max(size.x, size.y) * 0.5f;
+        Vector2 steer = Vector2.zero;
+        float stuckBoost = (stuckTimer >= 0.15f || Time.time < avoidBoostUntil) ? 1.8f : 1f;
+        Vector2 rightPerp = new Vector2(desiredDir.y, -desiredDir.x);
+
+        for (int i = 0; i < ActiveMobs.Count; i++)
+        {
+            MobMovement other = ActiveMobs[i];
+            if (other == null || other == this || !other.isActiveAndEnabled ||
+                other.gameObject.scene != gameObject.scene || other.bodyCollider == null)
+                continue;
+
+            Vector2 otherPos = other.bodyCollider.bounds.center;
+            Vector2 otherSize = other.bodyCollider.bounds.size;
+            float otherRadius = Mathf.Max(otherSize.x, otherSize.y) * 0.5f;
+            float combined = myRadius + otherRadius;
+
+            Vector2 toOther = otherPos - position;
+            float dist = toOther.magnitude;
+            float avoidRange = combined * 2.5f;
+            if (dist >= avoidRange) continue;
+
+            if (dist <= 0.0001f)
+            {
+                float tie = GetEntityId().CompareTo(other.GetEntityId()) < 0 ? 1f : -1f;
+                steer += rightPerp * (1.8f * tie);
+                continue;
+            }
+
+            Vector2 dirToOther = toOther / dist;
+            // Separation keeps crowding mobs from jamming into one point.
+            float sepRange = combined * 1.25f;
+            if (dist < sepRange)
+            {
+                float weight = (sepRange - dist) / sepRange;
+                steer -= dirToOther * (weight * 1.1f);
+            }
+
+            // Sidestep mobs ahead of us; right-hand rule sends opposing mobs to opposite sides.
+            float ahead = Vector2.Dot(dirToOther, desiredDir);
+            float lateralOffset = Mathf.Abs(Vector2.Dot(toOther, rightPerp));
+            if (ahead > 0.15f && lateralOffset < combined * 1.15f)
+            {
+                Vector2 otherVel = other.mobBody != null ? other.mobBody.linearVelocity : Vector2.zero;
+                bool opposing = Vector2.Dot(otherVel, desiredDir) < 0.25f || otherVel.sqrMagnitude < 0.25f;
+                float proximity = (avoidRange - dist) / avoidRange;
+                float sideSign;
+                if (opposing)
+                {
+                    // Consistent right-hand rule: East steps South, West steps North -> zero head-on deadlock.
+                    sideSign = 1f;
+                }
+                else
+                {
+                    float cross = desiredDir.x * toOther.y - desiredDir.y * toOther.x;
+                    sideSign = Mathf.Abs(cross) > 0.05f ? (cross > 0f ? 1f : -1f)
+                        : (GetEntityId().CompareTo(other.GetEntityId()) < 0 ? 1f : -1f);
+                }
+
+                // When directly blocked face-to-face, cancel forward push into the blocker so lateral sidestep wins cleanly.
+                if (ahead > 0.55f && dist < combined * 1.5f)
+                    steer -= desiredDir * (0.95f * Mathf.Clamp01(proximity * 2f));
+
+                steer += rightPerp * (sideSign * (0.9f + proximity * 1.8f) * (opposing ? 1.5f : 1.0f) * stuckBoost);
+            }
+        }
+        return Vector2.ClampMagnitude(steer, 3.2f);
+    }
+
+    Vector2 ResolveTravelStep(Vector2 position, Vector2 size, Vector2 desiredDir,
+        Vector2 steeredDir, Vector2 crowdSteer, float maxStep)
+    {
+        Vector2 step = steeredDir * maxStep;
+        if (pathfinder.CanTravel(position, position + step, size, bodyCollider))
+            return step;
+
+        // If right-hand crowd steering ran into a wall, try mirroring the lateral avoidance.
+        if (crowdSteer.sqrMagnitude > 0.01f)
+        {
+            Vector2 mirrored = desiredDir - crowdSteer;
+            if (mirrored.sqrMagnitude > 0.001f)
+            {
+                step = mirrored.normalized * maxStep;
+                if (pathfinder.CanTravel(position, position + step, size, bodyCollider))
+                    return step;
+            }
+        }
+
+        // Try direct unsteered step.
+        step = desiredDir * maxStep;
+        if (pathfinder.CanTravel(position, position + step, size, bodyCollider))
+        {
+            // If physics contact stalled us along the primary axis (e.g. a BoxCollider2D corner),
+            // nudge along the secondary axis to finish aligning with the waypoint/corridor.
+            if (stuckTimer >= 0.18f && Mathf.Abs(desiredDir.x) > 0.05f && Mathf.Abs(desiredDir.y) > 0.05f)
+            {
+                Vector2 alignAxis = Mathf.Abs(desiredDir.x) >= Mathf.Abs(desiredDir.y)
+                    ? new Vector2(0f, Mathf.Sign(desiredDir.y))
+                    : new Vector2(Mathf.Sign(desiredDir.x), 0f);
+                Vector2 alignStep = alignAxis * maxStep;
+                if (pathfinder.CanTravel(position, position + alignStep, size, bodyCollider))
+                    return alignStep;
+            }
+            return step;
+        }
+
+        // Axis-aligned wall slide: keeps enemies gliding smoothly around corners instead of halting.
+        Vector2 primaryAxis = Mathf.Abs(desiredDir.x) >= Mathf.Abs(desiredDir.y)
+            ? new Vector2(Mathf.Sign(desiredDir.x), 0f)
+            : new Vector2(0f, Mathf.Sign(desiredDir.y));
+        Vector2 secondaryAxis = Mathf.Abs(desiredDir.x) >= Mathf.Abs(desiredDir.y)
+            ? new Vector2(0f, Mathf.Sign(desiredDir.y))
+            : new Vector2(Mathf.Sign(desiredDir.x), 0f);
+
+        if (primaryAxis != Vector2.zero)
+        {
+            step = primaryAxis * maxStep;
+            if (pathfinder.CanTravel(position, position + step, size, bodyCollider))
+                return step;
+        }
+        if (secondaryAxis != Vector2.zero)
+        {
+            step = secondaryAxis * maxStep;
+            if (pathfinder.CanTravel(position, position + step, size, bodyCollider))
+                return step;
+        }
+
+        return Vector2.zero;
+    }
+
+    public void OnKnockback(Vector2 impulse, float duration, bool interrupt = true)
+    {
+        if (impulse.sqrMagnitude <= 0f) return;
+        if (interrupt && duration > 0f) Interrupted?.Invoke();
+        float recoilDuration = duration > 0f ? duration : 0.1f;
         if (recoilCoroutine != null) StopCoroutine(recoilCoroutine); // cancel the old expiry.
         isRecoiling = true; // prevent chase from erasing the impulse.
-        mobBody.linearVelocity = Vector2.zero; // remove forward momentum before the small kick.
+        if (duration > 0f) mobBody.linearVelocity = Vector2.zero; // remove forward momentum before the small kick.
         mobBody.AddForce(impulse * KnockbackScale, ForceMode2D.Impulse);
-        recoilCoroutine = StartCoroutine(RecoverFromKnockback(duration));
+        recoilCoroutine = StartCoroutine(RecoverFromKnockback(recoilDuration));
     }
 
     IEnumerator RecoverFromKnockback(float duration)

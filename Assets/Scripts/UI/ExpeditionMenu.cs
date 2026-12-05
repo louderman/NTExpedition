@@ -49,6 +49,12 @@ public class ExpeditionMenu : MonoBehaviour
     private Page current;
     private Action confirmedAction;
     private bool isLoading;
+    private static ExpeditionMenu activeMenu;
+    public static bool IsModalOpen => activeMenu != null &&
+        (activeMenu.modals.Count > 0 || activeMenu.current != activeMenu.gameplay || activeMenu.isLoading);
+
+    void OnEnable() => activeMenu = this;
+    void OnDisable() { if (activeMenu == this) activeMenu = null; }
 
     public void Initialize(ExpeditionFlow owner)
     {

@@ -240,10 +240,18 @@ public class WeaponController : MonoBehaviour
                 || meleeActionPending || Time.time < meleeActionReadyAt) return;
             // Close the same gate BEFORE invoking shove; callback order cannot let a primary through.
             meleeActionPending = true;
+            var batSettings = weapon?.MeleeSettings as BatSettings;
             bool shoved = unarmedFallback != null
-                && unarmedFallback.ApplyInput(attackType, attackContext, showShoveFx: unarmed);
+                && unarmedFallback.ApplyInput(
+                    attackType,
+                    attackContext,
+                    showShoveFx: unarmed,
+                    shoveRangeOverride: batSettings?.shoveRange,
+                    shoveKnockbackOverride: batSettings?.shoveKnockback,
+                    shoveStunOverride: batSettings?.shoveStunDuration,
+                    shoveCooldownOverride: batSettings?.shoveCooldown);
             if (!shoved) { meleeActionPending = false; return; }
-            float recovery = unarmedFallback.CurrentShoveCooldown;
+            float recovery = batSettings?.shoveCooldown ?? unarmedFallback.CurrentShoveCooldown;
             meleeActionReadyAt = Time.time + recovery;
             meleeActionPending = false;
             if (weapon != null)

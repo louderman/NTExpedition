@@ -4,8 +4,11 @@ using UnityEngine;
 public sealed class DebugSettings : ScriptableObject
 {
     public bool showEnemyHealth;
+    public bool showEnemyHealthBar;
     public bool playerInvincibility;
     public bool unlimitedAmmunition;
     public bool disableExpeditionTimer;
     public bool fullBright;
+
+    public bool ShowAnyEnemyHealth => showEnemyHealth || showEnemyHealthBar;
 }

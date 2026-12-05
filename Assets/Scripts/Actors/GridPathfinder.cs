@@ -37,7 +37,18 @@ public sealed class GridPathfinder
         return nameFallback;
     }
 
-    public bool CanTravel(Vector2 from, Vector2 to, Vector2 bodySize)
+    public bool CanTravel(Vector2 from, Vector2 to, Vector2 bodySize, Collider2D ignoredCollider = null)
+        => CanTravelInternal(from, to, bodySize, ignoredCollider, requireCornerClearance: false);
+
+    /// <summary>
+    /// Strict straight-line shortcut check with positive margin over the real collider so mobs never
+    /// abandon A* early and snag their BoxCollider2D on a wall corner.
+    /// </summary>
+    public bool CanTravelDirect(Vector2 from, Vector2 to, Vector2 bodySize, Collider2D ignoredCollider = null)
+        => CanTravelInternal(from, to, bodySize, ignoredCollider, requireCornerClearance: true);
+
+    private bool CanTravelInternal(Vector2 from, Vector2 to, Vector2 bodySize,
+        Collider2D ignoredCollider, bool requireCornerClearance)
     {
         if (floor == null) return false;
         Vector2 delta = to - from;
@@ -45,34 +56,56 @@ public sealed class GridPathfinder
         float cellSize = Mathf.Min(floor.layoutGrid.cellSize.x * floor.transform.lossyScale.x,
             floor.layoutGrid.cellSize.y * floor.transform.lossyScale.y);
         int steps = Mathf.Max(1, Mathf.CeilToInt(delta.magnitude / (cellSize * 0.25f)));
-        for (int i = 0; i <= steps; i++)
+        bool startOnFloor = floor.HasTile(floor.WorldToCell(from));
+        int firstStep = startOnFloor || delta.sqrMagnitude <= 1e-6f ? 0 : 1;
+        for (int i = firstStep; i <= steps; i++)
         {
             Vector2 point = Vector2.Lerp(from, to, (float)i / steps);
             if (!floor.HasTile(floor.WorldToCell(point))) return false;
         }
 
-        Physics2D.BoxCast(from, bodySize + Vector2.one * 0.04f, 0f, delta.normalized,
-            filter, hits, delta.magnitude);
+        // Direct shortcuts require extra clearance over the real collider so mobs do not cut corners
+        // and hook on wall edges. Grid pathing and local steps use an inset probe capped within one
+        // cell so grazing a wall or being cell-sized (Flesh Golem) never freezes A*.
+        Vector2 querySize = requireCornerClearance
+            ? bodySize + Vector2.one * 0.04f
+            : new Vector2(
+                Mathf.Max(0.12f, Mathf.Min(bodySize.x - 0.04f, cellSize - 0.08f)),
+                Mathf.Max(0.12f, Mathf.Min(bodySize.y - 0.04f, cellSize - 0.08f)));
+
+        float distance = delta.magnitude;
+        Vector2 direction = distance > 1e-5f ? delta / distance : Vector2.zero;
+        Physics2D.BoxCast(from, querySize, 0f, direction, filter, hits, distance);
         foreach (RaycastHit2D hit in hits)
         {
             Collider2D obstacle = hit.collider;
+            if (obstacle == null || obstacle == ignoredCollider) continue;
             if (obstacle.gameObject.layer == floor.gameObject.layer) continue;
             // Actors and movable items remain physics interactions, not permanent walls.
             if (obstacle.attachedRigidbody == null ||
-                obstacle.attachedRigidbody.bodyType == RigidbodyType2D.Static) return false;
+                obstacle.attachedRigidbody.bodyType == RigidbodyType2D.Static)
+            {
+                // Allow moving away from a wall we are already touching/grazing during local/A* steps.
+                if (!requireCornerClearance && distance > 1e-5f && hit.distance <= 0.001f &&
+                    hit.normal.sqrMagnitude > 0.01f && Vector2.Dot(direction, hit.normal) > 0.05f)
+                    continue;
+                return false;
+            }
         }
         return true;
     }
 
-    public bool FindPath(Vector2 from, Vector2 to, Vector2 bodySize, List<Vector2> path)
+    public bool FindPath(Vector2 from, Vector2 to, Vector2 bodySize, List<Vector2> path,
+        Collider2D ignoredCollider = null)
     {
         path.Clear();
         if (floor == null) return false;
         // Doorways and attached-ship deck edges can put an actor just outside the map tilemap.
         // TryNearestCell deliberately searches the surrounding cells, so do not reject those
         // positions before it gets a chance to reconnect them to the navigable floor.
-        if (!TryNearestCell(from, bodySize, true, out Vector3Int start) ||
-            !TryNearestCell(to, bodySize, false, out Vector3Int goal)) return false;
+        if (!TryNearestCell(from, bodySize, true, ignoredCollider, out Vector3Int start) &&
+            !TryNearestCell(from, bodySize, false, ignoredCollider, out start)) return false;
+        if (!TryNearestCell(to, bodySize, false, ignoredCollider, out Vector3Int goal)) return false;
 
         var frontier = new List<Vector3Int> { start };
         var costs = new Dictionary<Vector3Int, int> { [start] = 0 };
@@ -109,11 +142,11 @@ public sealed class GridPathfinder
                 if (!walkable.TryGetValue(next, out bool canStand))
                 {
                     Vector2 point = floor.GetCellCenterWorld(next);
-                    canStand = floor.HasTile(next) && CanTravel(point, point, bodySize);
+                    canStand = floor.HasTile(next) && CanTravel(point, point, bodySize, ignoredCollider);
                     walkable[next] = canStand;
                 }
                 if (!canStand || !CanTravel(floor.GetCellCenterWorld(current),
-                    floor.GetCellCenterWorld(next), bodySize)) continue;
+                    floor.GetCellCenterWorld(next), bodySize, ignoredCollider)) continue;
 
                 costs[next] = cost;
                 previous[next] = current;
@@ -124,7 +157,7 @@ public sealed class GridPathfinder
     }
 
     private bool TryNearestCell(Vector2 position, Vector2 size, bool requireConnection,
-        out Vector3Int nearest)
+        Collider2D ignoredCollider, out Vector3Int nearest)
     {
         Vector3Int origin = floor.WorldToCell(position);
         nearest = origin;
@@ -135,8 +168,8 @@ public sealed class GridPathfinder
             Vector3Int cell = origin + new Vector3Int(x, y, 0);
             Vector2 centre = floor.GetCellCenterWorld(cell);
             float distance = (centre - position).sqrMagnitude;
-            if (distance >= best || !floor.HasTile(cell) || !CanTravel(centre, centre, size)) continue;
-            if (requireConnection && !CanTravel(position, centre, size)) continue;
+            if (distance >= best || !floor.HasTile(cell) || !CanTravel(centre, centre, size, ignoredCollider)) continue;
+            if (requireConnection && !CanTravel(position, centre, size, ignoredCollider)) continue;
             nearest = cell;
             best = distance;
         }

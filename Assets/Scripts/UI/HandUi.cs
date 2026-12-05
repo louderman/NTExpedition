@@ -86,6 +86,7 @@ public class HandUI : MonoBehaviour
 
     void OnEnable()
     {
+        if (GetComponent<CombatModeHud>() == null) gameObject.AddComponent<CombatModeHud>();
         if (handSystem == null || leftHighlight == null || rightHighlight == null) return;
         if (leftItemIcon == null) leftItemIcon = MakeIcon(leftHighlight.transform, "Left held item");
         if (rightItemIcon == null) rightItemIcon = MakeIcon(rightHighlight.transform, "Right held item");

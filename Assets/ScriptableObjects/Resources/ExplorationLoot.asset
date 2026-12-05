@@ -66,11 +66,11 @@ MonoBehaviour:
     maxAmount: 1
   - category: 3
     item: {fileID: 11400000, guid: 645878b117bdc8c6abccf58499c59b8f, type: 2}
-    weight: 0.35
+    weight: 0.85
     minAmount: 1
     maxAmount: 1
   - category: 3
     item: {fileID: 11400000, guid: 9dccabd212ba7534dbd8305ca0092662, type: 2}
-    weight: 0.05
+    weight: 0.08
     minAmount: 1
     maxAmount: 1
