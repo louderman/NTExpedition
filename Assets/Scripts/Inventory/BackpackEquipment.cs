@@ -1,26 +1,10 @@
 using UnityEngine;
 
-// The player's back slot (kanban t_072618ed). Dan: "thats where your backpack slot is supposed to be. supposed to
-// have different bags in there with different storage spaces."
-//
-// * Equipped bag = one ItemComponent whose definition IsBag. It is the SAME object that was in the hand: it is
-//   parented under the player and switched off, exactly like a held item, and its contents (stored items are
-//   parented under the bag's own InventoryContainer) go wherever the bag goes - hand, floor, crate, ship deck,
-//   portal hop. Nothing is ever copied from one bag to another.
-// * Capacity is the bag's own grid (ItemDefinition.BagCapacity, built per instance by InventoryContainer.ForBag).
-//   No bag equipped = no player storage at all.
-// * The window is the existing InventorySandbox storage panel pointed at the equipped bag's grid, so packing,
-//   R-to-rotate while dragging, click-to-store and drag-out-to-hand behave exactly like the crate window.
-//
-// Slot input (HUD BackpackSlot, same IPointerClickHandler convention as the hand slots):
-//   LMB, bag in active hand            -> equip it (an equipped bag is swapped into that hand, contents intact)
-//   LMB, other item in hand            -> store it in the equipped bag; refused when no bag is equipped
-//   LMB, empty hand                    -> open / close the equipped bag's storage
-//   RMB, empty hand                    -> take the equipped bag off into the active hand
+// Permanent player storage. The inactive container root travels with the loadout so
+// its contents and per-item state survive scene transitions.
 public class BackpackEquipment : MonoBehaviour
 {
     const string LogTag = "[Backpack]";
-    HandSystem hands;
     ItemComponent equipped;
     InventorySandbox window;
 
@@ -38,66 +22,24 @@ public class BackpackEquipment : MonoBehaviour
         return backpack != null ? backpack : hands.gameObject.AddComponent<BackpackEquipment>();
     }
 
-    void Awake() { hands = GetComponent<HandSystem>(); }
+    void Start()
+    {
+        // Scene-load restoration runs before Start and supplies the old pack when returning from a room.
+        if (equipped != null) return;
+        var definition = Resources.Load<ItemDefinition>("WorldItems/BackpackDefinition");
+        if (definition == null)
+        {
+            Debug.LogError("Permanent backpack definition is missing.");
+            return;
+        }
+        var root = new GameObject("Player backpack");
+        root.SetActive(false);
+        var pack = root.AddComponent<ItemComponent>();
+        pack.Initialize(definition);
+        Attach(pack);
+    }
 
     public static bool IsBag(ItemComponent item) => item != null && item.Definition != null && item.Definition.IsBag;
-
-    // ------------------------------------------------------------------ slot clicks
-    public void PrimaryClick()
-    {
-        if (hands == null) hands = GetComponent<HandSystem>();
-        if (hands == null) return;
-        var held = hands.HeldItem(hands.CurrentHandSlot);
-        if (held == null) { ToggleWindow(); return; }
-        if (IsBag(held)) { TryEquipFromActiveHand(); return; }
-        if (equipped == null) { Result("refused: " + held.Definition.ItemName + " is not a bag and no bag is equipped"); return; }
-        if (hands.TryStoreActiveItem(Storage)) Result("stored " + held.Definition.ItemName + " in " + equipped.Definition.ItemName);
-        else Result("refused: " + equipped.Definition.ItemName + " has no room for " + held.Definition.ItemName);
-    }
-
-    public void SecondaryClick() { TryUnequipToActiveHand(); }
-
-    public bool TryEquipFromActiveHand()
-    {
-        if (hands == null) hands = GetComponent<HandSystem>();
-        var held = hands != null ? hands.HeldItem(hands.CurrentHandSlot) : null;
-        if (!IsBag(held)) { Result("refused: " + (held == null ? "empty hand" : held.Definition.ItemName + " is not a bag")); return false; }
-        if (hands.IsDragHandReserved(hands.CurrentHandSlot)) { Result("refused: that hand is busy dragging"); return false; }
-        var previous = equipped;
-        var taken = hands.TakeActiveItemForEquip();
-        if (taken != held) { Result("refused: the hand could not let go"); return false; }
-        bool wasOpen = IsOpen;
-        if (previous != null)
-        {
-            // Swap: the old bag goes into the hand that just freed up, still holding everything it held.
-            equipped = null;
-            if (!hands.TryGiveToActiveHand(previous))
-            {
-                // Should not happen (that hand was just emptied); never lose either bag.
-                equipped = previous;
-                hands.TryGiveToActiveHand(taken);
-                Result("refused: swap failed, nothing changed");
-                return false;
-            }
-        }
-        Attach(taken);
-        if (wasOpen) OpenWindow(); else CloseWindow();
-        Result(previous != null ? "swapped " + previous.Definition.ItemName + " -> " + taken.Definition.ItemName : "equipped " + taken.Definition.ItemName);
-        return true;
-    }
-
-    public bool TryUnequipToActiveHand()
-    {
-        if (hands == null) hands = GetComponent<HandSystem>();
-        if (equipped == null) { Result("refused: no bag equipped"); return false; }
-        if (hands == null || hands.HeldItem(hands.CurrentHandSlot) != null) { Result("refused: active hand is full"); return false; }
-        var bag = equipped;
-        equipped = null;
-        if (!hands.TryGiveToActiveHand(bag)) { equipped = bag; Result("refused: active hand cannot take it"); return false; }
-        CloseWindow();
-        Result("unequipped " + bag.Definition.ItemName);
-        return true;
-    }
 
     /// <summary>Equips a bag that is in no hand and no container (used by the portal hop restore).</summary>
     public bool EquipDirect(ItemComponent bag)
@@ -147,8 +89,6 @@ public class BackpackEquipment : MonoBehaviour
             window.bagWindow = true;
         }
         window.bag = Storage;
-        var capacity = equipped.Definition.BagCapacity;
-        window.title = equipped.Definition.ItemName + " (" + capacity.x + "x" + capacity.y + ")";
         window.enabled = true;
     }
 
