@@ -96,7 +96,7 @@ Rigidbody2D:
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
-  m_Mass: 0.3
+  m_Mass: 10
   m_LinearDamping: 4
   m_AngularDamping: 0.05
   m_GravityScale: 0
@@ -121,10 +121,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: abf7eb0e6b5594720b96fd4f85ef6145, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobMovement
-  settings: {fileID: 11400000, guid: 4727eb2977a6d673a7bef4d2c5ccfc3d, type: 2}
   moveSpeed: 1.8
+  settings: {fileID: 11400000, guid: 4727eb2977a6d673a7bef4d2c5ccfc3d, type: 2}
   isStunned: 0
   mobRenderer: {fileID: 659050082285440799}
   mobSprites:
@@ -142,6 +142,13 @@ MonoBehaviour:
   mobBody: {fileID: 4014630666611068177}
   lethal: 0
   directionless: 0
+  aggroRadius: 6
+  deaggroRadius: 10
+  repathInterval: 0.3
+  navigationFloor: {fileID: 0}
+  waypointReachDistance: 0.18
+  stuckRepathDelay: 0.4
+  allyThrowClip: {fileID: 0}
 --- !u!114 &-3094526119583206494
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152,7 +159,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2c472e637e6253710a06f9880705f7cc, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHP: 40
   debugDamageEnabled: 0
@@ -166,11 +173,38 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8dda880944d9064e79f18354f97e5a2d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobDeath
   mobDeadSprite: {fileID: 21300016, guid: a181b626df504af2aa6b2bb6336db203, type: 3}
   deathReward: 2
   runScore: {fileID: 11400000, guid: 65708fe701a41d268aef3fcf3824313e, type: 2}
+--- !u!114 &7094293946569906008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1835714799980602221}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: deba7550fead460ab7915955297bc472, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobBroodTender
+  healRange: 4
+  followRange: 7
+  windupDuration: 0.8
+  healCooldown: 3
+  healAmount: 20
+  orbSpeed: 5
+  orbSprite: {fileID: 21300000, guid: 8d14f4507d92450d975d0dc562e0052a, type: 3}
+  onPlayerDamaged: {fileID: 11400000, guid: 5d6cf8fd179d00239b84a72582ba87c6, type: 2}
+  weakAttackDamage: 6
+  weakAttackRange: 5.5
+  weakAttackCooldown: 1.8
+  weakAttackWindup: 0.25
+  weakAttackProjectileSpeed: 7
+  healClip: {fileID: 8300000, guid: a053485f67c44445a80cd16c13b02d64, type: 3}
+  attackClip: {fileID: 8300000, guid: ec33bf03f01d4ebf0ad257f7a65c8172, type: 3}
 --- !u!1 &8489496698093708198
 GameObject:
   m_ObjectHideFlags: 0
@@ -263,22 +297,3 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!114 &7094293946569906008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1835714799980602221}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: deba7550fead460ab7915955297bc472, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::MobBroodTender
-  healRange: 4
-  followRange: 7
-  windupDuration: 0.8
-  healCooldown: 3
-  healAmount: 20
-  orbSpeed: 5
-  orbSprite: {fileID: 21300000, guid: 8d14f4507d92450d975d0dc562e0052a, type: 3}

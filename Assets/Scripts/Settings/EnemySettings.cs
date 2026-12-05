@@ -11,4 +11,7 @@ public class EnemySettings : ScriptableObject
     [Range(0f, 1f)] public float knockbackResistance = 0f;
     [Min(0)] public float detectionRange = 6f;
     [Min(0.01f)] public float mass = 0.3f;
+    public bool throwsBlockingAllies = false;
+    [Min(0f)] public float allyThrowImpulse = 7.5f;
+    [Min(0.2f)] public float allyThrowCooldown = 2.5f;
 }

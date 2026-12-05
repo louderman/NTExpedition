@@ -98,7 +98,7 @@ Rigidbody2D:
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
-  m_Mass: 0.3
+  m_Mass: 12
   m_LinearDamping: 4
   m_AngularDamping: 0.05
   m_GravityScale: 0
@@ -125,16 +125,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abf7eb0e6b5594720b96fd4f85ef6145, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobMovement
-  settings: {fileID: 11400000, guid: 1b7b87db549e9eebd68f37c01b80abdb, type: 2}
   moveSpeed: 2.1
+  settings: {fileID: 11400000, guid: 1b7b87db549e9eebd68f37c01b80abdb, type: 2}
   isStunned: 0
   mobRenderer: {fileID: 659050082285440799}
   mobSprites: []
+  windupSprites: []
   protagObject: {fileID: 0}
   mobAnimator: {fileID: 5657099153346771976}
   mobBody: {fileID: 4014630666611068177}
   lethal: 0
   directionless: 1
+  aggroRadius: 6
+  deaggroRadius: 10
+  repathInterval: 0.3
+  navigationFloor: {fileID: 0}
+  waypointReachDistance: 0.18
+  stuckRepathDelay: 0.4
+  allyThrowClip: {fileID: 0}
 --- !u!114 &6829827393416143769
 MonoBehaviour:
   m_ObjectHideFlags: 0

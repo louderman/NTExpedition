@@ -96,7 +96,7 @@ Rigidbody2D:
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
-  m_Mass: 0.3
+  m_Mass: 12
   m_LinearDamping: 4
   m_AngularDamping: 0.05
   m_GravityScale: 0
@@ -123,8 +123,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abf7eb0e6b5594720b96fd4f85ef6145, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobMovement
-  settings: {fileID: 11400000, guid: e7bf5dbf2ef677b358ef1075e38dc9cb, type: 2}
   moveSpeed: 2
+  settings: {fileID: 11400000, guid: e7bf5dbf2ef677b358ef1075e38dc9cb, type: 2}
   isStunned: 0
   mobRenderer: {fileID: 659050082285440799}
   mobSprites:
@@ -132,11 +132,19 @@ MonoBehaviour:
   - {fileID: 21300002, guid: 1ab02ca532ab46a7b7f1bbd2df779c05, type: 3}
   - {fileID: 21300004, guid: 1ab02ca532ab46a7b7f1bbd2df779c05, type: 3}
   - {fileID: 21300006, guid: 1ab02ca532ab46a7b7f1bbd2df779c05, type: 3}
+  windupSprites: []
   protagObject: {fileID: 0}
   mobAnimator: {fileID: 0}
   mobBody: {fileID: 4014630666611068177}
   lethal: 0
   directionless: 0
+  aggroRadius: 6
+  deaggroRadius: 10
+  repathInterval: 0.3
+  navigationFloor: {fileID: 0}
+  waypointReachDistance: 0.18
+  stuckRepathDelay: 0.4
+  allyThrowClip: {fileID: 0}
 --- !u!114 &-3094526119583206494
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -166,6 +174,29 @@ MonoBehaviour:
   mobDeadSprite: {fileID: 21300000, guid: 10261716e8b44b5487570410d9c59552, type: 3}
   deathReward: 2
   runScore: {fileID: 11400000, guid: 65708fe701a41d268aef3fcf3824313e, type: 2}
+--- !u!114 &7094293946569906008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1835714799980602221}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62a6b9ef7e2948c89f933b0f06d3210c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobRangedAttack
+  stopDistance: 4
+  resumeDistance: 5
+  shootingRange: 8
+  shotInterval: 1.5
+  windupDuration: 0.3
+  damage: 15
+  projectileSpeed: 8
+  projectileSprite: {fileID: 21300000, guid: 5fa34f1eb81540d8780acc350b0a4306, type: 3}
+  mobRenderer: {fileID: 659050082285440799}
+  onPlayerDamaged: {fileID: 11400000, guid: 5d6cf8fd179d00239b84a72582ba87c6, type: 2}
+  fireClip: {fileID: 8300000, guid: 60ae6dceee043d155aed0e28672662b6, type: 3}
 --- !u!1 &8489496698093708198
 GameObject:
   m_ObjectHideFlags: 0
@@ -258,25 +289,3 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!114 &7094293946569906008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1835714799980602221}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 62a6b9ef7e2948c89f933b0f06d3210c, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::MobRangedAttack
-  stopDistance: 4
-  resumeDistance: 5
-  shootingRange: 8
-  shotInterval: 1.5
-  windupDuration: 0.3
-  damage: 15
-  projectileSpeed: 8
-  projectileSprite: {fileID: 21300000, guid: 10c712af83be545dbb89f2719d5d9bbb, type: 3}
-  mobRenderer: {fileID: 659050082285440799}
-  onPlayerDamaged: {fileID: 11400000, guid: 5d6cf8fd179d00239b84a72582ba87c6, type: 2}

@@ -50,6 +50,12 @@ public class MobMovement : MonoBehaviour
     private float avoidBoostUntil;
     private float forcePathUntil;
     private Vector2 lastRequestedTarget;
+    [SerializeField] private AudioClip allyThrowClip;
+    private float baseMass = 1f;
+    private float nextAllyThrowAt;
+    private float blockerOverlapTimer;
+    public float BaseMass => baseMass;
+    public int AlliesThrown { get; private set; }
     private enum Facing { South, North, East, West };
     private Facing facing;
     private bool windingUp;
@@ -64,17 +70,25 @@ public class MobMovement : MonoBehaviour
     void Awake()
     {
         bodyCollider = GetComponent<Collider2D>();
-        if (settings != null && mobBody != null)
+        if (mobBody != null)
         {
             mobBody.useAutoMass = false;
-            mobBody.mass = Mathf.Max(0.01f, settings.mass);
+            baseMass = settings != null ? Mathf.Max(0.01f, settings.mass) : Mathf.Max(0.01f, mobBody.mass);
+            ApplyMassForState();
         }
         EnsurePathfinder();
+    }
+
+    void ApplyMassForState()
+    {
+        if (mobBody == null) return;
+        mobBody.mass = isStunned ? 0.5f : baseMass;
     }
 
     void OnEnable()
     {
         if (!ActiveMobs.Contains(this)) ActiveMobs.Add(this);
+        ApplyMassForState();
         ResetRoute();
     }
 
@@ -126,6 +140,11 @@ public class MobMovement : MonoBehaviour
         navigationFloor = floor;
         pathfinder = new GridPathfinder(navigationFloor);
         ResetRoute();
+    }
+
+    internal bool CanStandAt(Vector2 position, Vector2 size)
+    {
+        return EnsurePathfinder() && pathfinder.CanTravel(position, position, size, bodyCollider);
     }
 
     bool EnsurePathfinder()
@@ -278,6 +297,8 @@ public class MobMovement : MonoBehaviour
 
         float speed = settings?.movementSpeed ?? moveSpeed;
         Vector2 desiredDir = toDestination / distToDest;
+        if (settings != null && settings.throwsBlockingAllies)
+            TryThrowBlockingAlly(position, desiredDir, size);
         Vector2 crowdSteer = ComputeCrowdSteering(position, desiredDir, size);
         Vector2 steeredDir = desiredDir + crowdSteer;
         if (steeredDir.sqrMagnitude > 0.001f) steeredDir.Normalize();
@@ -428,6 +449,71 @@ public class MobMovement : MonoBehaviour
         return Vector2.zero;
     }
 
+    void TryThrowBlockingAlly(Vector2 position, Vector2 desiredDir, Vector2 size)
+    {
+        if (Time.time < nextAllyThrowAt || mobBody == null || bodyCollider == null)
+        {
+            blockerOverlapTimer = 0f;
+            return;
+        }
+
+        MobMovement blocker = null;
+        Vector2 blockerToPos = Vector2.zero;
+        float bestDist = float.MaxValue;
+        float myRadius = Mathf.Max(size.x, size.y) * 0.5f;
+
+        for (int i = 0; i < ActiveMobs.Count; i++)
+        {
+            MobMovement other = ActiveMobs[i];
+            if (other == null || other == this || !other.isActiveAndEnabled ||
+                other.gameObject.scene != gameObject.scene || other.bodyCollider == null || other.mobBody == null)
+                continue;
+            if (other.baseMass >= baseMass * 0.5f) continue;
+
+            Vector2 toOther = (Vector2)other.bodyCollider.bounds.center - position;
+            float dist = toOther.magnitude;
+            float otherRadius = Mathf.Max(other.bodyCollider.bounds.size.x, other.bodyCollider.bounds.size.y) * 0.5f;
+            float threshold = Mathf.Max(1.15f, (myRadius + otherRadius) * 1.4f);
+            if (dist > threshold || dist <= 0.0001f) continue;
+            if (Vector2.Dot(toOther / dist, desiredDir) <= 0.35f) continue;
+
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                blocker = other;
+                blockerToPos = toOther;
+            }
+        }
+
+        if (blocker == null)
+        {
+            blockerOverlapTimer = 0f;
+            return;
+        }
+
+        blockerOverlapTimer += Time.fixedDeltaTime;
+        if (blockerOverlapTimer < 0.2f) return;
+
+        Vector2 rightPerp = new Vector2(desiredDir.y, -desiredDir.x);
+        float sideSign = Vector2.Dot(blockerToPos, rightPerp) >= 0f ? 1f : -1f;
+        Vector2 tossDir = (desiredDir * 0.6f + rightPerp * sideSign).normalized;
+        Vector2 altDir = (desiredDir * 0.6f - rightPerp * sideSign).normalized;
+        if (EnsurePathfinder())
+        {
+            Vector2 otherPos = blocker.bodyCollider.bounds.center;
+            Vector2 otherSize = blocker.bodyCollider.bounds.size;
+            if (!pathfinder.CanTravel(otherPos, otherPos + tossDir * 0.9f, otherSize, blocker.bodyCollider) &&
+                pathfinder.CanTravel(otherPos, otherPos + altDir * 0.9f, otherSize, blocker.bodyCollider))
+                tossDir = altDir;
+        }
+
+        blocker.OnKnockback(tossDir * settings.allyThrowImpulse, 0.25f, interrupt: false);
+        AlliesThrown++;
+        nextAllyThrowAt = Time.time + settings.allyThrowCooldown;
+        blockerOverlapTimer = 0f;
+        if (allyThrowClip != null) FiringSoundEffect.Play(allyThrowClip, mobBody.position);
+    }
+
     public void OnKnockback(Vector2 impulse, float duration, bool interrupt = true)
     {
         if (impulse.sqrMagnitude <= 0f) return;
@@ -436,7 +522,8 @@ public class MobMovement : MonoBehaviour
         if (recoilCoroutine != null) StopCoroutine(recoilCoroutine); // cancel the old expiry.
         isRecoiling = true; // prevent chase from erasing the impulse.
         if (duration > 0f) mobBody.linearVelocity = Vector2.zero; // remove forward momentum before the small kick.
-        mobBody.AddForce(impulse * KnockbackScale, ForceMode2D.Impulse);
+        float massScale = mobBody != null ? Mathf.Max(0.01f, mobBody.mass) : 1f;
+        mobBody.AddForce(impulse * (KnockbackScale * massScale), ForceMode2D.Impulse);
         recoilCoroutine = StartCoroutine(RecoverFromKnockback(recoilDuration));
     }
 
@@ -452,7 +539,8 @@ public class MobMovement : MonoBehaviour
         Interrupted?.Invoke();
         // probably will be expanded to include other things.
         // for now, only shove matters.
-        mobBody.AddForce(impulseVector * KnockbackScale, ForceMode2D.Impulse);
+        float massScale = mobBody != null ? Mathf.Max(0.01f, mobBody.mass) : 1f;
+        mobBody.AddForce(impulseVector * (KnockbackScale * massScale), ForceMode2D.Impulse);
         if (shoveDuration <= 0f)
         {
             // Keep the applied impulse from being erased by FixedUpdate's idle/chase branch.
@@ -469,12 +557,13 @@ public class MobMovement : MonoBehaviour
             if(recoveryCoroutine != null)
             {
                 StopCoroutine(recoveryCoroutine);
-                StartCoroutine(RecoverFromShove(shoveDuration));
+                recoveryCoroutine = StartCoroutine(RecoverFromShove(shoveDuration));
             }
         }
         else
         {
             isStunned = true;
+            ApplyMassForState();
             if(Mathf.Abs(impulseVector.x) > Mathf.Abs(impulseVector.y))
             {
                 if(impulseVector.x >= 0)
@@ -510,6 +599,7 @@ public class MobMovement : MonoBehaviour
         yield return StartCoroutine(AnimateRotateSprite(currentRotation, uprightRotation, 0.3f));
 
         isStunned = false;
+        ApplyMassForState();
         recoveryCoroutine = null;
     }
     IEnumerator AnimateRotateSprite(Quaternion start, Quaternion target, float duration)

@@ -97,7 +97,7 @@ Rigidbody2D:
   m_Simulated: 1
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
-  m_Mass: 2
+  m_Mass: 60
   m_LinearDamping: 1.6
   m_AngularDamping: 0.05
   m_GravityScale: 0
@@ -124,11 +124,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abf7eb0e6b5594720b96fd4f85ef6145, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobMovement
-  settings: {fileID: 11400000, guid: cef8e6d0ef32a2320bc17636c41893e4, type: 2}
   moveSpeed: 0.6
+  settings: {fileID: 11400000, guid: cef8e6d0ef32a2320bc17636c41893e4, type: 2}
   isStunned: 0
   mobRenderer: {fileID: 7323336354218140562}
   mobSprites: []
+  windupSprites: []
   protagObject: {fileID: 0}
   mobAnimator: {fileID: 451029149664027369}
   mobBody: {fileID: 5383786149919367366}
@@ -138,6 +139,9 @@ MonoBehaviour:
   deaggroRadius: 10
   repathInterval: 0.3
   navigationFloor: {fileID: 0}
+  waypointReachDistance: 0.18
+  stuckRepathDelay: 0.4
+  allyThrowClip: {fileID: 8300000, guid: 7e7dc659104c7b61725f9141b9c1cf1b, type: 3}
 --- !u!114 &729871268045607449
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -187,7 +191,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2c472e637e6253710a06f9880705f7cc, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHP: 300
   debugDamageEnabled: 0
@@ -201,7 +205,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8dda880944d9064e79f18354f97e5a2d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobDeath
   mobDeadSprite: {fileID: 3604192591476135790, guid: c1621f2cdf3103d44a12351961f1c97e, type: 3}
   deathReward: 5
