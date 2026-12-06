@@ -73,6 +73,7 @@ public class ActionManager : MonoBehaviour
     public void OnReload(InputAction.CallbackContext context)
     {
         if (!context.performed || ActionsBlocked || handSystem == null) return;
+        if (InventorySandbox.HasActiveDrag) return;
         handSystem.TryOperateShotgun();
     }
 

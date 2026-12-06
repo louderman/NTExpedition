@@ -53,12 +53,22 @@ public class ExpeditionMenu : MonoBehaviour
     public static bool IsModalOpen => activeMenu != null &&
         (activeMenu.modals.Count > 0 || activeMenu.current != activeMenu.gameplay || activeMenu.isLoading);
 
+    private Image oxygenFill;
+    private TMP_Text oxygenTime;
+    private TMP_Text oxygenState;
+    private TMP_Text modeLabel;
+
     void OnEnable() => activeMenu = this;
     void OnDisable() { if (activeMenu == this) activeMenu = null; }
 
     public void Initialize(ExpeditionFlow owner)
     {
         flow = owner;
+        if (owner.screen == ExpeditionFlow.Screen.World)
+        {
+            CreateOxygenHud();
+            StyleGameplayToolbar();
+        }
         foreach (var page in new[] { mainMenu, briefing, gameplay, pause, gameOver,
                      instructions, credits, records, confirmation, loading })
             page.Show(false);
@@ -160,7 +170,85 @@ public class ExpeditionMenu : MonoBehaviour
     public void Continue() => flow.ContinueToWorld();
     public void BackToMenu() => flow.ReturnToMenu();
     public void TogglePause() => flow.TogglePause();
+    void StyleGameplayToolbar()
+    {
+        var toolbar = gameplay.group.transform;
+        float right = 20;
+        var controls = toolbar.GetComponentsInChildren<Button>(true);
+        for (int i = controls.Length - 1; i >= 0; i--)
+        {
+            var button = controls[i];
+            float width = button.name == "Instructions" ? 126 : 82;
+            GameplayUiStyle.Place((RectTransform)button.transform, Vector2.one,
+                new Vector2(-right, -18), new Vector2(width, GameplayUiStyle.ToolbarHeight));
+            GameplayUiStyle.Frame(button.image, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+            var colors = button.colors;
+            // Tint multiplies the panel colour, so use white at rest to match the score.
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color32(202, 237, 234, 255);
+            colors.pressedColor = new Color32(160, 193, 193, 255);
+            colors.disabledColor = new Color32(145, 154, 154, 255);
+            colors.selectedColor = colors.highlightedColor;
+            button.colors = colors;
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            label.font = TMP_Settings.defaultFontAsset;
+            label.fontSize = GameplayUiStyle.ToolbarFontSize;
+            label.enableAutoSizing = false;
+            label.color = GameplayUiStyle.Text;
+            right += width + 8;
+        }
+        foreach (var readout in FindObjectsByType<IntVariableText>(FindObjectsInactive.Include))
+            if (readout.gameObject.scene == gameObject.scene &&
+                readout.AttachScoreToToolbar(toolbar, new Vector2(-right, -18))) break;
+    }
+
+    void CreateOxygenHud()
+    {
+        var parent = statusText.transform.parent;
+        var panel = GameplayUiStyle.Block(parent, "Oxygen HUD", GameplayUiStyle.Panel);
+        GameplayUiStyle.Frame(panel, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        GameplayUiStyle.Place(panel.rectTransform, new Vector2(0, 1), new Vector2(20, -18), new Vector2(300, 38));
+        var title = GameplayUiStyle.Label(panel.transform, "Oxygen label", "O2", 19, font: statusText.font);
+        GameplayUiStyle.Place(title.rectTransform, new Vector2(0, .5f), new Vector2(12, 0), new Vector2(28, 26));
+        var track = GameplayUiStyle.Block(panel.transform, "Oxygen track", GameplayUiStyle.Track);
+        GameplayUiStyle.Place(track.rectTransform, new Vector2(0, .5f), new Vector2(52, 0), new Vector2(107, 10));
+        oxygenFill = GameplayUiStyle.Block(track.transform, "Oxygen fill", GameplayUiStyle.Cyan);
+        GameplayUiStyle.Place(oxygenFill.rectTransform, new Vector2(0, .5f), Vector2.zero, track.rectTransform.sizeDelta);
+        oxygenTime = GameplayUiStyle.Label(panel.transform, "Oxygen time", "", 19, font: statusText.font);
+        GameplayUiStyle.Place(oxygenTime.rectTransform, new Vector2(0, .5f), new Vector2(167, 0), new Vector2(52, 26));
+        oxygenState = GameplayUiStyle.Label(panel.transform, "Oxygen state", "", 13, font: statusText.font);
+        GameplayUiStyle.Place(oxygenState.rectTransform, new Vector2(1, .5f), new Vector2(-9, 0), new Vector2(66, 26));
+        // Keep the mode beside oxygen so both readouts fit above the storage panels.
+        var mode = GameplayUiStyle.Block(parent, "Mode HUD", GameplayUiStyle.Panel);
+        GameplayUiStyle.Frame(mode, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        GameplayUiStyle.Place(mode.rectTransform, new Vector2(0, 1), new Vector2(328, -18), new Vector2(115, 38));
+        modeLabel = GameplayUiStyle.Label(mode.transform, "Expedition mode", "", 17, font: statusText.font);
+        GameplayUiStyle.Place(modeLabel.rectTransform, Vector2.one * .5f, Vector2.zero, mode.rectTransform.sizeDelta);
+        GameplayUiStyle.Place(statusText.rectTransform, new Vector2(0, 1), new Vector2(20, -63), new Vector2(300, 28));
+        statusText.fontSize = 17;
+    }
+
+    public void SetMode(bool combat)
+    {
+        if (modeLabel == null) return;
+        modeLabel.text = combat ? "COMBAT" : "ADVENTURE";
+        modeLabel.color = combat ? new Color32(255, 157, 71, 255) : new Color32(113, 183, 255, 255);
+    }
+
     public void SetStatus(string text) => statusText.text = text;
+
+    public void SetOxygen(float remaining, float duration, bool paused, bool disabled)
+    {
+        if (oxygenFill == null) return;
+        var fraction = duration > 0 ? Mathf.Clamp01(remaining / duration) : 0f;
+        var low = !disabled && fraction <= .2f;
+        int seconds = Mathf.CeilToInt(remaining);
+        oxygenTime.text = disabled ? "--:--" : $"{seconds / 60:00}:{seconds % 60:00}";
+        oxygenState.text = disabled ? "OFF" : paused ? "PAUSED" : low ? "LOW O2" : "";
+        oxygenState.color = low ? GameplayUiStyle.Danger : GameplayUiStyle.Text;
+        oxygenFill.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, disabled ? 0 : 107 * fraction);
+        oxygenFill.color = low ? GameplayUiStyle.Danger : GameplayUiStyle.Cyan;
+    }
 
     public void ShowPause(bool paused)
     {
@@ -250,8 +338,11 @@ public class ExpeditionMenu : MonoBehaviour
     // Raycast now: Input System callbacks can run before uGUI updates its pointer cache.
     public static bool PointerOverInterface()
     {
-        if (EventSystem.current == null || Mouse.current == null) return false;
-        var pointer = new PointerEventData(EventSystem.current) { position = Mouse.current.position.ReadValue() };
+        if (Mouse.current == null) return false;
+        var position = Mouse.current.position.ReadValue();
+        if (InventorySandbox.PointerOverStorage(position)) return true;
+        if (EventSystem.current == null) return false;
+        var pointer = new PointerEventData(EventSystem.current) { position = position };
         pointerHits.Clear();
         EventSystem.current.RaycastAll(pointer, pointerHits);
         return pointerHits.Exists(hit => hit.module is GraphicRaycaster);

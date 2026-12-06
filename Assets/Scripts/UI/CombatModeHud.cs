@@ -7,15 +7,14 @@ public sealed class CombatModeHud : MonoBehaviour
 {
     const string HarmSprite = "ThirdParty/SS14CombatMode/harm";
     const string HarmOffSprite = "ThirdParty/SS14CombatMode/harmOff";
-    // Centralized bottom-left layout on MarioLabUI's ScaleWithScreenSize (854x480) canvas so
-    // the square control and shifted health bar scale identically across 1080p, 720p, etc.
-    // Button spans x=4..68, y=12..76; health bar shifts from x=20 to x=73 (5-unit gap).
-    static readonly Vector2 ButtonPosition = new(36f, 12f);
-    static readonly Vector2 ButtonSize = new(64f, 64f);
-    static readonly Vector2 IconSize = new(38f, 38f);
-    const float IconCenterY = 4f;
-    const float HealthShiftRight = 53f;
-    const float LabelFontSize = 6f;
+    // Aligned to GameplayUiStyle's 40px-tall Health HUD at bottom-left on MarioLabUI (854x480):
+    // Button spans x=12..52, y=14..54; Health HUD shifts +48px to x=60..245 (8px gap).
+    static readonly Vector2 ButtonPosition = new(12f, 14f);
+    static readonly Vector2 ButtonSize = new(40f, 40f);
+    static readonly Vector2 IconSize = new(22f, 22f);
+    const float IconCenterY = 4.5f;
+    const float HealthShiftRight = 48f;
+    const float LabelFontSize = 8f;
 
     Image icon;
     TMP_Text stateLabel;
@@ -99,13 +98,13 @@ public sealed class CombatModeHud : MonoBehaviour
         var rect = (RectTransform)root.transform;
         rect.SetParent(canvas.transform, false);
         rect.anchorMin = rect.anchorMax = Vector2.zero;
-        rect.pivot = new Vector2(0.5f, 0f);
+        rect.pivot = Vector2.zero;
         rect.anchoredPosition = ButtonPosition;
         rect.sizeDelta = ButtonSize;
         if (health != null) health.ShiftRight(HealthShiftRight);
 
         var background = root.GetComponent<Image>();
-        background.color = new Color(0.07f, 0.07f, 0.08f, 0.96f);
+        GameplayUiStyle.Frame(background, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
         background.raycastTarget = true;
         button = root.GetComponent<Button>();
         button.targetGraphic = background;
@@ -134,7 +133,7 @@ public sealed class CombatModeHud : MonoBehaviour
         stateLabel = textObject.GetComponent<TextMeshProUGUI>();
         stateLabel.fontSize = LabelFontSize;
         stateLabel.alignment = TextAlignmentOptions.Center;
-        stateLabel.color = Color.white;
+        stateLabel.color = GameplayUiStyle.Text;
         stateLabel.raycastTarget = false;
         stateLabel.text = "Safe";
     }
@@ -146,6 +145,9 @@ public sealed class CombatModeHud : MonoBehaviour
         lastShownHarm = harm;
         icon.sprite = Resources.Load<Sprite>(harm ? HarmSprite : HarmOffSprite);
         stateLabel.text = harm ? "Harm" : "Safe";
+        stateLabel.color = harm ? GameplayUiStyle.Danger : GameplayUiStyle.Text;
+        var bg = button.GetComponent<Image>();
+        if (bg != null) GameplayUiStyle.Frame(bg, GameplayUiStyle.Panel, harm ? GameplayUiStyle.Danger : GameplayUiStyle.Edge);
         button.gameObject.name = harm ? "Combat mode: harm (key 1)" : "Combat mode: safe (key 1)";
     }
 

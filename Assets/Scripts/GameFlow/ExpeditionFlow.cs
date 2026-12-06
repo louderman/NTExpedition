@@ -90,31 +90,21 @@ public class ExpeditionFlow : MonoBehaviour
 
         if (menu != null && player != null)
         {
-            string buffLine = "Suit ready";
-            if (buffs != null)
-            {
-                if (buffs.IsInvincible) buffLine = $"Shield: {buffs.RemainingSeconds:0.0}s";
-                else if (buffs.IsOvercharged) buffLine = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
-            }
-
-            if (player.IsSwitchingMode) buffLine = $"Switching mode: {player.ModeSwitchRemaining:0.0}s";
-            int secondsLeft = Mathf.CeilToInt(RoomRunState.AwayTimeRemaining);
-            string timerLine = $"O2 Remaining: {secondsLeft / 60:00}:{secondsLeft % 60:00}" + (aboardShip ? " (PAUSED)" : "");
-            if (timerDisabled) timerLine = "O2 timer disabled";
-            // Dan's call (2026-11-24): the keyboard/mouse control prompt ("WASD move  ·  ...  ·  Esc pause") is
-            // gone from the in-game HUD. The status line keeps only what it is for: which world is running and
-            // the player's suit state. The bindings themselves are untouched - this was only ever the prompt.
-            string status = SceneManager.GetActiveScene().name + "  |  " + buffLine + "  |  " + timerLine;
-            menu.SetStatus(Time.unscaledTime < worldNoticeEndsAt ? worldNotice + "  |  " + timerLine : status);
+            menu.SetMode(player.combatMode);
+            menu.SetOxygen(RoomRunState.AwayTimeRemaining, OxygenDuration, timerPaused, timerDisabled);
+            string status = string.Empty;
+            if (Time.unscaledTime < worldNoticeEndsAt) status = worldNotice;
+            else if (player.IsSwitchingMode) status = $"Switching mode: {player.ModeSwitchRemaining:0.0}s";
+            else if (buffs != null && buffs.IsInvincible) status = $"Shield: {buffs.RemainingSeconds:0.0}s";
+            else if (buffs != null && buffs.IsOvercharged) status = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
+            menu.SetStatus(status);
         }
     }
 
-    void EnsureAwayTimerStarted()
-    {
-        float duration = GameplaySettings.Game?.roundDurationSeconds ??
-            (config != null ? config.awayFromShipTimeSeconds : 300f);
-        RoomRunState.StartAwayTimer(duration);
-    }
+    float OxygenDuration => GameplaySettings.Game?.roundDurationSeconds ??
+        (config != null ? config.awayFromShipTimeSeconds : 300f);
+
+    void EnsureAwayTimerStarted() => RoomRunState.StartAwayTimer(OxygenDuration);
 
     // Real disk persistence for the best score only; the current run score is ScriptableObject data.
     void OnRunScoreChanged(int value)

@@ -1,34 +1,13 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class HandUI : MonoBehaviour
 {
-    // Sentence-case status row per hand, drawn beside that hand's OWN slot: the object's bare authored display
-    // name while it is held, or "Dragging <display name>" while a drag occupies the hand. A dragged object - an
-    // ordinary loose item or the world-only StorageCrate fixture - also shows its own icon in its own image, so
-    // the occupied hand is recognisable at a glance instead of only readable. That image is separate from the
-    // slot's held-item icon, so an equipped item keeps rendering normally and the drag indicator can never be
-    // mistaken for a carried item.
-    //
-    // Layout (fixed after a pixel check of the captured frames): the two hand slots sit only ~42 px apart at the
-    // bottom centre, so two 110 px rows centred on them overlapped each other, and the authored key-prompt line
-    // that used to sit there ("WASD move - ... - Esc pause", since removed from the HUD) crossed the row's
-    // glyphs. Each row therefore extends OUTWARD
-    // from its own slot (left hand to the left, right hand to the right), keeping its icon on the slot-facing
-    // end, and carries a flat backdrop in the same frame colour the storage panels use so the row stays legible
-    // over whatever the authored HUD draws behind it. No scene edit and no new asset: the row is created at
-    // runtime exactly as before.
-    //
-    // t_49fba018 (Dan: "the text for whatever you're dragging and holding is supposed to go on top of those
-    // bars"): when the HUD carries Dan's authored LeftHandStatusBar / RightHandStatusBar, the label is created
-    // as a child of that bar and drawn ON it (the bar is the background, so no backdrop is made), and the drag
-    // icon sits in the hand's own slot. The floating row above is only the fallback for a HUD without bars.
+    // Slot icons show the held item or current world drag. Status text sits alongside each slot.
     const string DragPrefix = "Dragging ";
-    // Kanban t_e3f9cbfe: the two-handed wield line. Both bars show it at once, because the item holds both
-    // hands; it uses the definition's SHORT name so the 80 px bar renders "Wielding Shotgun" in full instead
-    // of ellipsising "Wielding Double-barrel shotgun".
     const string WieldPrefix = "Wielding ";
     const float StatusIconSize = 16f;
     const float StatusIconGap = 3f;
@@ -84,6 +63,12 @@ public class HandUI : MonoBehaviour
     public Image LeftOccupiedIcon => leftOccupiedIcon;
     public Image RightOccupiedIcon => rightOccupiedIcon;
 
+    bool styled;
+    Outline leftFrame;
+    Outline rightFrame;
+    Outline leftActiveFrame;
+    Outline rightActiveFrame;
+
     void OnEnable()
     {
         if (GetComponent<CombatModeHud>() == null) gameObject.AddComponent<CombatModeHud>();
@@ -123,6 +108,7 @@ public class HandUI : MonoBehaviour
         BindSlot(leftSlot, HandSystem.HandSlot.Left);
         BindSlot(rightSlot, HandSystem.HandSlot.Right);
         BindBackpackSlot();
+        if (!styled) StyleSlots();
         handSystem.HandChanged += DisplayHand;
         handSystem.HeldItemChanged += DisplayItem;
         handSystem.DragHandReservedChanged += DisplayOccupied;
@@ -131,6 +117,47 @@ public class HandUI : MonoBehaviour
         DisplayItem(HandSystem.HandSlot.Right, handSystem.HeldItem(HandSystem.HandSlot.Right));
         DisplayOccupied(HandSystem.HandSlot.Left, handSystem.IsDragHandReserved(HandSystem.HandSlot.Left));
         DisplayOccupied(HandSystem.HandSlot.Right, handSystem.IsDragHandReserved(HandSystem.HandSlot.Right));
+    }
+
+    void StyleSlots()
+    {
+        if (leftSlot == null || rightSlot == null || backpackSlot == null) return;
+        styled = true;
+        StyleHand(leftSlot, leftHighlight, leftStatusBar, leftLabel, "Left Hand", -88);
+        StyleHand(rightSlot, rightHighlight, rightStatusBar, rightLabel, "Right Hand", 88);
+        leftFrame = leftSlot.GetComponent<Outline>();
+        rightFrame = rightSlot.GetComponent<Outline>();
+        leftActiveFrame = leftHighlight.GetComponent<Outline>();
+        rightActiveFrame = rightHighlight.GetComponent<Outline>();
+        var anchor = new Vector2(.5f, 0);
+        GameplayUiStyle.Place(backpackSlot.rectTransform, anchor, new Vector2(0, 21), new Vector2(91, 28));
+        GameplayUiStyle.Frame(backpackSlot, new Color32(35, 68, 69, 255), GameplayUiStyle.Cyan);
+        var label = GameplayUiStyle.Label(backpackSlot.transform, "Backpack label", "Backpack", 13);
+        GameplayUiStyle.Place(label.rectTransform, new Vector2(0, .5f), new Vector2(21, 0), new Vector2(65, 24));
+        GameplayUiStyle.Place(backpackIcon.rectTransform, new Vector2(0, .5f), new Vector2(7, 0), new Vector2(14, 14));
+    }
+
+    static void StyleHand(Image slot, Image highlight, RectTransform bar, TMP_Text status, string caption, float x)
+    {
+        var anchor = new Vector2(.5f, 0);
+        var position = new Vector2(x, 25);
+        var size = new Vector2(42, 40);
+        GameplayUiStyle.Place(slot.rectTransform, anchor, position, size);
+        GameplayUiStyle.Frame(slot, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        var nestedHighlight = highlight.transform.parent == slot.transform;
+        GameplayUiStyle.Place(highlight.rectTransform, anchor, nestedHighlight ? Vector2.zero : position, size);
+        GameplayUiStyle.Frame(highlight, new Color32(31, 53, 54, 255), GameplayUiStyle.Cyan);
+        var label = GameplayUiStyle.Label(slot.transform, caption, caption, 12);
+        GameplayUiStyle.Place(label.rectTransform, anchor, new Vector2(0, -16), new Vector2(81, 16));
+        if (bar == null) return;
+        GameplayUiStyle.Place(bar, anchor, new Vector2(x + Mathf.Sign(x) * 75, 36), new Vector2(101, 21));
+        foreach (var legacyGraphic in bar.GetComponentsInChildren<Image>(true))
+            legacyGraphic.enabled = false;
+        status.rectTransform.localScale = Vector3.one;
+        status.color = GameplayUiStyle.Text;
+        status.font = TMP_Settings.defaultFontAsset;
+        status.fontSizeMin = 10;
+        status.fontSizeMax = 13;
     }
 
     // The status row is re-derived from the authoritative systems every frame, so every end path - Ctrl
@@ -144,6 +171,21 @@ public class HandUI : MonoBehaviour
         ApplyStatus(HandSystem.HandSlot.Right);
         ApplyWieldIcons();
         WieldFeedback.Tick();
+        UpdateDropTarget();
+    }
+
+    void OnGUI() => InventorySandbox.DrawWorldDragPreview();
+
+    void UpdateDropTarget()
+    {
+        if (!styled) return;
+        var target = InventorySandbox.HasActiveDrag && Mouse.current != null &&
+            TryGetHandAt(Mouse.current.position.ReadValue(), out var hand) &&
+            InventorySandbox.CanDropInHand(handSystem, hand) ? hand : (HandSystem.HandSlot?)null;
+        leftFrame.effectColor = target == HandSystem.HandSlot.Left ? GameplayUiStyle.Amber : GameplayUiStyle.Edge;
+        rightFrame.effectColor = target == HandSystem.HandSlot.Right ? GameplayUiStyle.Amber : GameplayUiStyle.Edge;
+        leftActiveFrame.effectColor = target == HandSystem.HandSlot.Left ? GameplayUiStyle.Amber : GameplayUiStyle.Cyan;
+        rightActiveFrame.effectColor = target == HandSystem.HandSlot.Right ? GameplayUiStyle.Amber : GameplayUiStyle.Cyan;
     }
 
     // Which way this hand's row has to grow so it never reaches its sibling's row: away from the other slot.
@@ -225,6 +267,22 @@ public class HandUI : MonoBehaviour
     }
 
     public string OccupiedText => OccupiedLabel;
+    internal bool TryGetHandAt(Vector2 point, out HandSystem.HandSlot hand)
+    {
+        hand = HandSystem.HandSlot.Left;
+        if (Contains(leftSlot, point)) return true;
+        hand = HandSystem.HandSlot.Right;
+        return Contains(rightSlot, point);
+    }
+
+    static bool Contains(Image slot, Vector2 point)
+    {
+        if (slot == null || !slot.isActiveAndEnabled) return false;
+        var canvas = slot.canvas;
+        var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(slot.rectTransform, point, camera);
+    }
+
     void BindSlot(Image slot, HandSystem.HandSlot hand)
     {
         if (slot == null) return;
@@ -570,16 +628,31 @@ public class BackpackSlotClickTarget : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData eventData)
     {
         if (backpack == null) return;
-        if (eventData.button == PointerEventData.InputButton.Left) backpack.PrimaryClick();
-        else if (eventData.button == PointerEventData.InputButton.Right) backpack.SecondaryClick();
+        if (eventData.button == PointerEventData.InputButton.Left) backpack.ToggleWindow();
     }
 }
 
-public class HandSlotClickTarget : MonoBehaviour, IPointerClickHandler
+public class HandSlotClickTarget : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     HandSystem handSystem;
     HandSystem.HandSlot hand;
     public void Configure(HandSystem system, HandSystem.HandSlot slot) { handSystem = system; hand = slot; }
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left)
+            InventorySandbox.BeginHandDrag(handSystem, hand);
+    }
+
+    public void OnDrag(PointerEventData eventData) { }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left)
+            InventorySandbox.DropHandDrag(eventData.position);
+    }
+
+    void OnDisable() => InventorySandbox.CancelHandDrag(handSystem, hand);
+
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Left && handSystem != null)
