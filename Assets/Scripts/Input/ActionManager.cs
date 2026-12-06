@@ -166,7 +166,8 @@ public class ActionManager : MonoBehaviour
     }
     public void OnPrimaryAttack(InputAction.CallbackContext context)
     {
-        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface())
+        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface() ||
+            (handSystem != null && handSystem.CanLoadActiveShellIntoHoveredWorldShotgun))
         {
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
             return;

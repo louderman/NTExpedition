@@ -204,15 +204,20 @@ public class InventorySandbox : MonoBehaviour
         Rect panel = GetPanelRect();
         Rect grid = new Rect(panel.x + 32, panel.y + 24, width, height);
         Event e = Event.current;
+        Vector2Int hovered = new Vector2Int(Mathf.FloorToInt((e.mousePosition.x - grid.x) / Cell), Mathf.FloorToInt((e.mousePosition.y - grid.y) / Cell));
+        bool inGrid = grid.Contains(e.mousePosition);
         if (e.type == EventType.MouseDown && e.button == 0 && panel.Contains(e.mousePosition)
             && handSystem != null && handSystem.HeldItem(handSystem.CurrentHandSlot) != null)
         {
+            if (inGrid && handSystem.TryLoadActiveShellInto(bag.GetItem(hovered.x, hovered.y)))
+            {
+                e.Use();
+                return;
+            }
             if (!TryUseBag()) Debug.Log("Inventory full: held item was not stored");
             e.Use();
             return;
         }
-        Vector2Int hovered = new Vector2Int(Mathf.FloorToInt((e.mousePosition.x - grid.x) / Cell), Mathf.FloorToInt((e.mousePosition.y - grid.y) / Cell));
-        bool inGrid = grid.Contains(e.mousePosition);
         if (e.type == EventType.MouseDown && e.button == 0 && inGrid)
         {
             var item = bag.GetItem(hovered.x, hovered.y);

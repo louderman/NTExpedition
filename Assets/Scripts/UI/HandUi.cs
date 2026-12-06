@@ -583,6 +583,11 @@ public class HandSlotClickTarget : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData eventData)
     {
         if (eventData.button == PointerEventData.InputButton.Left && handSystem != null)
+        {
+            if (hand != handSystem.CurrentHandSlot &&
+                handSystem.TryLoadActiveShellInto(handSystem.HeldItem(hand)))
+                return;
             handSystem.SelectHand(hand);
+        }
     }
 }

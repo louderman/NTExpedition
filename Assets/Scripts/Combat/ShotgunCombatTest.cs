@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
@@ -245,6 +246,89 @@ public class ShotgunCombatTest : MonoBehaviour
         Physics2D.SyncTransforms();
         Check(hands.TryPickup(gunItem), "the dropped shotgun is reacquired through the normal pickup path");
         Check(ammo.Shells == shellsInGun, "the chamber count survives the drop/reacquire round trip");
+
+        // ------------------------------------------------ Mouse1 reload (HUD slot, world floor, storage)
+        yield return PressKey(Key.G);
+        Check(ammo.Shells == 0, "chamber unloads to 0 before Mouse1 reload tests");
+        var gunHand = hands.CurrentHandSlot;
+        yield return PressKey(Key.X);
+        var shellHand = hands.CurrentHandSlot;
+        Check(gunHand != shellHand && hands.HeldItem(shellHand) == null,
+            "swapped to empty hand before Mouse1 HUD-slot reload");
+
+        var handUi = UnityEngine.Object.FindFirstObjectByType<HandUI>();
+        var gunSlotImage = handUi == null ? null : (gunHand == HandSystem.HandSlot.Left ? handUi.LeftSlot : handUi.RightSlot);
+        Check(handUi != null && gunSlotImage != null && EventSystem.current != null,
+            "HUD slot target and EventSystem are present for Mouse1 reload");
+
+        var m1Spares = FindShells();
+        Check(m1Spares.Count >= 4, "enough live spare shells exist for Mouse1 reload checks (" + m1Spares.Count + ")");
+        if (gunSlotImage != null && EventSystem.current != null && m1Spares.Count >= 4)
+        {
+            int liveBeforeHud1 = LiveShellCount();
+            Check(hands.TryGiveToActiveHand(m1Spares[0]), "first shell held in active hand for Mouse1 HUD reload");
+            ExecuteEvents.Execute(gunSlotImage.gameObject,
+                new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                ExecuteEvents.pointerClickHandler);
+            yield return null;
+            Check(ammo.Shells == 1 && LiveShellCount() == liveBeforeHud1 - 1
+                && hands.HeldItem(shellHand) == null && hands.CurrentHandSlot == shellHand,
+                "Mouse1 on other-hand shotgun HUD slot loads 1 shell, consumes it, and keeps active hand");
+
+            int liveBeforeHud2 = LiveShellCount();
+            Check(hands.TryGiveToActiveHand(m1Spares[1]), "second shell held in active hand for Mouse1 HUD reload");
+            ExecuteEvents.Execute(gunSlotImage.gameObject,
+                new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                ExecuteEvents.pointerClickHandler);
+            yield return null;
+            Check(ammo.Shells == 2 && LiveShellCount() == liveBeforeHud2 - 1
+                && hands.HeldItem(shellHand) == null && hands.CurrentHandSlot == shellHand,
+                "Mouse1 on other-hand shotgun HUD slot fills chamber to 2 shells");
+
+            var thirdShell = m1Spares[2];
+            Check(hands.TryGiveToActiveHand(thirdShell), "third shell held in active hand for full-chamber refusal");
+            int liveBeforeHudFull = LiveShellCount();
+            ExecuteEvents.Execute(gunSlotImage.gameObject,
+                new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                ExecuteEvents.pointerClickHandler);
+            yield return null;
+            Check(ammo.Shells == 2 && LiveShellCount() == liveBeforeHudFull
+                && hands.HeldItem(shellHand) == thirdShell && hands.CurrentHandSlot == shellHand,
+                "Mouse1 on full shotgun HUD slot refuses extra shell and does not swap hands");
+            Check(hands.ReleaseActiveItem(false, Vector2.zero), "dropped third shell after capacity refusal");
+            yield return null;
+            Physics2D.SyncTransforms();
+        }
+
+        // World/floor shotgun Mouse1 reload: drop the unloaded shotgun, hold a shell, click the floor shotgun.
+        yield return PressKey(Key.X);
+        Check(hands.HeldItem(hands.CurrentHandSlot) == gunItem, "shotgun back in active hand before floor Mouse1 test");
+        yield return PressKey(Key.G);
+        Check(ammo.Shells == 0, "chamber unloaded to 0 before floor Mouse1 test");
+        Check(hands.ReleaseActiveItem(false, Vector2.zero) && gunItem.gameObject.activeSelf,
+            "unloaded shotgun placed on the floor in pickup range");
+        yield return null;
+        Physics2D.SyncTransforms();
+
+        var floorShell = FindShells()[0];
+        int liveBeforeFloor = LiveShellCount();
+        Check(hands.TryGiveToActiveHand(floorShell), "live shell held in active hand for floor Mouse1 test");
+        yield return PointAt(gunItem.transform.position);
+        Check(hands.CanLoadActiveShellIntoHoveredWorldShotgun,
+            "hovering floor shotgun while holding a shell enables Mouse1 load");
+        yield return TapPrimary();
+        yield return null;
+        Check(ammo.Shells == 1 && LiveShellCount() == liveBeforeFloor - 1
+            && hands.HeldItem(hands.CurrentHandSlot) == null && gunItem.gameObject.activeSelf,
+            "Mouse1 on world/floor shotgun loads shell, consumes it, and leaves shotgun on floor");
+
+        // Storage/container path (used by InventorySandbox grid click) loads the 2nd shell via TryLoadActiveShellInto.
+        var containerShell = FindShells()[0];
+        int liveBeforeDirect = LiveShellCount();
+        Check(hands.TryGiveToActiveHand(containerShell), "shell held in active hand for storage/container load path");
+        Check(hands.TryLoadActiveShellInto(gunItem) && ammo.Shells == 2
+            && LiveShellCount() == liveBeforeDirect - 1 && hands.HeldItem(hands.CurrentHandSlot) == null,
+            "TryLoadActiveShellInto loads 2nd shell without requiring hand swap");
 
         Debug.Log(ok ? "SHOTGUN_COMBAT_PASS" : "SHOTGUN_COMBAT_FAIL");
         Application.Quit(ok ? 0 : 1);
