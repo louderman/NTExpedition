@@ -35,6 +35,8 @@ public class ItemDragSystem : MonoBehaviour
     private ItemComponent dragged;
     private IDragTarget draggedTarget;
     private bool pulling;
+    // True only for a crate grabbed by holding the right mouse button; releasing it drops that crate.
+    private bool rightClickCrateGrab;
     // Steering state. `pullInputHeld` is the raw right-button state; `steerArmed` records that a press
     // arrived while the steering gate was open, and `steerHand` is the hand a FIXTURE drag was started from.
     // Steering only ticks when all three line up, so an interrupted hold cannot resume on its own.
@@ -125,7 +127,8 @@ public class ItemDragSystem : MonoBehaviour
     // crate is left further away than the leash plus one reach (e.g. snagged behind a wall the sweep will not
     // pass), the hold breaks and the hand booking is freed instead of staying occupied out of sight.
     float GrabDistance => GameplaySettings.Interaction?.grabDistance ?? grabRange;
-    float FixtureBreakDistance => maxDragRadius + GrabDistance;
+    float FixtureGrabDistance => GameplaySettings.Interaction?.crateGrabDistance ?? 1.25f;
+    float FixtureBreakDistance => maxDragRadius + FixtureGrabDistance;
 
     void Update()
     {
@@ -202,6 +205,7 @@ public class ItemDragSystem : MonoBehaviour
         steerArmed = false;
         steerHand = null;
         dragHand = null;
+        rightClickCrateGrab = false;
         if (hands != null) hands.ClearDragReservation();
     }
 
@@ -216,6 +220,40 @@ public class ItemDragSystem : MonoBehaviour
         var pick = PickTarget(screenPosition != Vector2.zero ? screenPosition : CursorScreen());
         return pick.Item != null ? BeginDrag(pick.Item)
             : (pick.Target != null && BeginTargetDrag(pick.Target));
+    }
+
+    /// <summary>
+    /// Starts a crate drag from a right-click directly on the crate. Unlike Ctrl+left-click, this is a
+    /// hold-to-drag interaction: ActionManager drops the crate when the right button is released.
+    /// </summary>
+    public bool TryGrabCrate(Vector2 screenPosition)
+    {
+        if (Time.timeScale == 0f || IsDragging || Camera.main == null || ExpeditionMenu.PointerOverInterface())
+            return false;
+
+        Vector2 world = ToWorld(screenPosition != Vector2.zero ? screenPosition : CursorScreen());
+        IDragTarget best = null;
+        int bestOrder = int.MinValue;
+
+        foreach (var fixture in fixtures)
+        {
+            if (!(fixture is StorageCrate) || !CanGrabTarget(fixture)) continue;
+            var collider = fixture.DragCollider;
+            if (collider == null || !collider.OverlapPoint(world)) continue;
+
+            var component = fixture as Component;
+            var renderer = component != null ? component.GetComponent<SpriteRenderer>() : null;
+            int order = renderer != null ? renderer.sortingOrder : 0;
+            if (best == null || order > bestOrder)
+            {
+                best = fixture;
+                bestOrder = order;
+            }
+        }
+
+        if (!BeginTargetDrag(best)) return false;
+        rightClickCrateGrab = true;
+        return true;
     }
 
     /// <summary>Starts dragging an already chosen item (also used when a portal restores a dragged item).</summary>
@@ -244,6 +282,7 @@ public class ItemDragSystem : MonoBehaviour
     public bool BeginTargetDrag(IDragTarget target)
     {
         if (!CanGrabTarget(target)) return false;
+        rightClickCrateGrab = false;
         dragged = null;
         draggedTarget = target;
         // The hand that started the drag becomes the steering hand: it is booked as occupied for the whole
@@ -273,6 +312,7 @@ public class ItemDragSystem : MonoBehaviour
 
         dragged = null;
         draggedTarget = null;
+        rightClickCrateGrab = false;
         pulling = false;
         pullInputHeld = false;
         steerArmed = false;
@@ -311,7 +351,13 @@ public class ItemDragSystem : MonoBehaviour
     public void SetPull(bool value)
     {
         pullInputHeld = value;
-        if (!value) { steerArmed = false; pulling = false; return; }
+        if (!value)
+        {
+            steerArmed = false;
+            pulling = false;
+            if (rightClickCrateGrab) Drop();
+            return;
+        }
         if (IsDragging && SteeringGateOpen()) { steerArmed = true; pulling = true; }
         else { steerArmed = false; pulling = false; }
     }
@@ -357,7 +403,7 @@ public class ItemDragSystem : MonoBehaviour
         if (!Alive(target) || !target.CanStartDrag) return false;
         if (movement != null && movement.combatMode) return false;
         if (hands != null && hands.TwoHandWieldedItem != null) return false;   // both hands are gripping
-        return IsInReach(target.DragCollider);
+        return IsInReach(target.DragCollider, FixtureGrabDistance);
     }
 
     // Unity's fake-null lives on the UnityEngine.Object operator overload, which the compiler cannot apply
@@ -403,10 +449,12 @@ public class ItemDragSystem : MonoBehaviour
 
     // Same measurement the hand system uses: reach is collider-to-player, so grabRange means the same thing
     // whether the item is picked up or dragged.
-    bool IsInReach(Collider2D collider)
+    bool IsInReach(Collider2D collider) => IsInReach(collider, GrabDistance);
+
+    bool IsInReach(Collider2D collider, float range)
     {
         return collider != null && collider.enabled &&
-            Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= GrabDistance;
+            Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= range;
     }
 
     struct DragPick

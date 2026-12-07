@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Interaction
   m_EditorClassIdentifier: Assembly-CSharp::InteractionSettings
   grabDistance: 2
-  crateDraggingSpeed: 5
-  crateRotationSpeed: 120
-  draggingPlayerSpeedMultiplier: 0.65
+  crateGrabDistance: 1.25
+  crateDraggingSpeed: 1.5
+  crateRotationSpeed: 45
+  draggingPlayerSpeedMultiplier: 0.45

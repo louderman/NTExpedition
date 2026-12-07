@@ -95,11 +95,16 @@ public class ActionManager : MonoBehaviour
         dragSystem.TryGrab(crosshairPosition);
     }
 
-    // Right button held = reel the dragged item toward the cursor; released = stop reeling, keep dragging.
+    // Right-click on a nearby crate starts a hold-to-drag. On an existing drag it steers toward the cursor;
+    // releasing the button drops a crate grabbed this way, but only stops steering for legacy/item drags.
     public void OnDragPull(InputAction.CallbackContext context)
     {
         if (dragSystem == null) return;
-        if (context.performed && !ActionsBlocked) dragSystem.SetPull(true);
+        if (context.performed && !ActionsBlocked)
+        {
+            if (!dragSystem.IsDragging) dragSystem.TryGrabCrate(crosshairPosition);
+            if (dragSystem.IsDragging) dragSystem.SetPull(true);
+        }
         else if (context.canceled) dragSystem.SetPull(false);
     }
 
