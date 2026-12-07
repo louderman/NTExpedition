@@ -8,3 +8,12 @@ Copyright/source credit: https://gitlab.com/cmdevs/colonial-warfare/-/tree/dev/i
 Full upstream license and copyright record retained in source-meta.json.
 Unity slices running.png into four 48x48 directions, South/North/East/West.
 AI-assisted Unity prefab and combat integration; original sprite art is unchanged.
+
+---
+
+XenoSpitter acid spit projectile (`xeno_toxic.png`, `xeno_toxic-meta.json`), copied without modification:
+Source: Local Frontier Station 14 (`frontier-station-14`) repository
+Path: Resources/Textures/Objects/Weapons/Guns/Projectiles/xeno_toxic.rsi/
+Files: xeno_toxic.png, meta.json (saved as xeno_toxic-meta.json)
+License: CC-BY-NC-4.0
+Copyright/source credit: https://github.com/tgstation/TerraGov-Marine-Corps/blob/f90afeb849db243c8613dbc4defd040aff689b72/icons/obj/items/projectiles.dmi

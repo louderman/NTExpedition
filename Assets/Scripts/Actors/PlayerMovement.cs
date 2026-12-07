@@ -96,11 +96,14 @@ public class PlayerMovement : MonoBehaviour
         if (playerFacingRight != null) playerFacingRight.SetValue(facingRight);
     }
 
+    public event Action<bool> CombatModeChanged;
+
     public void ToggleCombat()
     {
         if (IsSwitchingMode || Time.timeScale == 0f) return;
         combatMode = !combatMode;
         modeSwitchEndsAt = Time.time + (GameplaySettings.Player?.modeSwitchCooldown ?? 1.5f);
+        CombatModeChanged?.Invoke(combatMode);
     }
 
     private float PowerupSpeed => GetComponent<BuffStateController>()?.SpeedMultiplier ?? 1f;

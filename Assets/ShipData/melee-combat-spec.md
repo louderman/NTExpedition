@@ -28,7 +28,7 @@ value chosen for this game's health pools. Do not present 18 as derived from Fro
 ## Ordinary swing
 
 One press of primary attack in combat mode swings the bat over `meleeSwingDuration` (0.24 s) through
-`meleeSwingArc` (120°) centred on the aim direction.
+`meleeSwingArc` (150°) centred on the aim direction (±75°). The hit candidates are further constrained to a 2.2-unit radius.
 
 Order of events, all in `WeaponController.Swing`:
 
@@ -100,7 +100,7 @@ return.
 | Press and hold past `minimumChargeTime`, release before `chargeFullTime` | charged strike, damage interpolated between ×1 and ×2 |
 | Press and hold past `chargeFullTime` | fully charged strike at ×2 damage, ×2.5 knockback |
 | Press, hold, and leave combat mode before release | charge is cancelled; the release applies nothing |
-| Press and hold, then press secondary (shove) | charge is cancelled by the shove; no charged strike follows |
+| Press and hold, then press secondary (shove) | The shared recovery gate refuses the shove while the charge is active; the charge continues and resolves on release if otherwise valid |
 | Release while the attack cooldown is running | refused — the cooldown already consumed that input |
 
 There is no "weak charge": holding for less than `minimumChargeTime` is an ordinary strike at ×1, not a
@@ -123,8 +123,7 @@ The point of a charged attack is that the player can see and hear it is differen
 
 ### Cooldown and cancellation
 
-`meleeCooldown` (bat 0.55 s, punch `attackCooldown` 1 s) blocks a new attack. The cooldown starts when the
-swing begins, not when it ends, so it also prevents a duplicate release from a held-then-jiggled button.
+The bat's primary melee recovery is tuned to 1.33 s (up from 0.55 s); it uses the shared player gate, so both primary and shove inputs are blocked during that recovery. Fists remain at 1.0 s and shove retains its 1.6 s recovery. Charge timing (0.25 s minimum / 1.0 s full), damage, knockback, range, arc, stun, and the 0.24 s swing animation are unchanged. This is a provisional pacing trial, not a claim of final balance.
 
 Cancellation happens on:
 
@@ -133,7 +132,7 @@ Cancellation happens on:
 - switching hands, releasing or dropping the item (`WeaponController.OnHandChanged` /
   `OnHeldItemChanged` → `CancelWeaponState`), which also stops the swing visual and restores the sprite
   baseline so the player never gets stuck in a lunged pose,
-- pressing secondary attack (shove).
+- pressing secondary attack during an active charge does not cancel it: the shared per-player recovery gate refuses the shove while charging;
 
 Interruption is a clean discard, not a banked charge: after a cancel, a release produces nothing.
 
@@ -173,3 +172,11 @@ player build. It asserts, among others:
 - leaving combat mid-charge cancels it and applies no damage,
 - a fully charged punch deals exactly 20 once, and an early punch release exactly 10,
 - shove visuals, sorting order, weapon switching and the unarmed fallback still behave.
+
+## Updated target geometry (current isolated candidate)
+
+- **Fist primary:** reach 0.55 units, query width 0.65 units; damage 10, knockback 0.5, punch stun 0.12 s, recovery 1.0 s. One living `Health` rigidbody is selected by nearest center distance; `GetHashCode()` is the deterministic runtime tie-breaker. Player body and collider-only objects are excluded. The smaller reach is deliberately far below the bat's 2.2-unit range. Charge remains ×2 damage / ×2.5 knockback.
+- **Unarmed shove:** retains 1.0-unit range, 4 impulse, 1.6 s recovery; stun is set to 0 in the asset and forced to 0 at `OnShove`, so no serialized override can stun. Punch/bat stun settings are untouched.
+- **Bat primary:** 2.2-unit circular candidate radius and 150° forward sector (±75°); per-target damage 18, +5 wielded, full-charge ×2; knockback 0.8, full-charge ×2.5. Living `Health` bodies only, attacker excluded, rigidbodies deduplicated.
+
+The isolated latest-main successor (branch `verify/combat-latest-main`, base `f25d8637f2041ab3af2e9faff18e4451e796a026`) passed the clean batch build and final headless player suite. Final log: `run889-player.log` (82 PASS / 0 FAIL, `BASEBALL_BAT_COMBAT_PASS`; run with `NTEXPEDITION_EVIDENCE_DIR` explicitly empty, so screenshot-only assertions were not requested). Runtime evidence includes both callback orders and same-frame primary+secondary; bat 2-target ×18 damage with collider dedupe plus dead/behind/out-of-arc (>75°)/out-of-range (>2.2 units)/self filtering; nearest-only 10-damage fist and dead/behind/out-of-range/self rejection; normal/full-charge impulses measured on dynamic MobMovement targets (fist 0.50/1.13, bat 0.80/2.00); two-target unarmed shove with observed `isStunned=false`, near impulse 4.00 and farther target 0.00; hand-switch cancellation, mode cancellation, PKA fire once without melee dispatch, and PKA `ShotsFired` unchanged by an off-hand melee hit. Zero-duration `MobMovement.OnShove` now uses a 0.12 s recoil movement-ownership window while leaving stun and stun animation untouched; this prevents `FixedUpdate` idle/chase from erasing the shove impulse. Build/player commands and per-run logs are preserved under `/home/dan/Documents/NTExpedition-verification/t_3d3d8fe5/run885-final/` and the updated report beside it. These are fixture-driven real-player checks; the bat impulse pair uses the public `WeaponController.Attack` entry point in-process, while other input coverage includes queued InputSystem events. No commit, push, live editor interaction, or screenshots were part of the final verification.

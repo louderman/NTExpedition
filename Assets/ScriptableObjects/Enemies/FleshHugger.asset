@@ -19,4 +19,4 @@ MonoBehaviour:
   attackCooldown: 1
   knockbackResistance: 0
   detectionRange: 6
-  mass: 0.3
+  mass: 12

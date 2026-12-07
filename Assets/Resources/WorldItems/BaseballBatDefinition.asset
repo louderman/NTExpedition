@@ -21,8 +21,8 @@ MonoBehaviour:
   meleeSettings: {fileID: 11400000, guid: 513cd73fbe2b17fca4708358eab6d59a, type: 2}
   meleeDamage: 18
   meleeRange: 1.55
-  meleeCooldown: 0.55
-  meleeSwingArc: 120
+  meleeCooldown: 1.33
+  meleeSwingArc: 150
   meleeSwingDuration: 0.24
   meleeKnockback: 0.8
   meleeSpriteAngle: 45

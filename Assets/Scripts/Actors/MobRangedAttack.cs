@@ -13,6 +13,10 @@ public class MobRangedAttack : MonoBehaviour
     [SerializeField] Sprite projectileSprite;
     [SerializeField] SpriteRenderer mobRenderer;
     [SerializeField] IntGameEvent onPlayerDamaged;
+    [SerializeField] AudioClip fireClip;
+
+    public Sprite ProjectileSprite => projectileSprite;
+    public int FireSoundsPlayed { get; private set; }
 
     MobMovement movement;
     Health health;
@@ -86,11 +90,16 @@ public class MobRangedAttack : MonoBehaviour
         if (windupStarted < 0f) windupStarted = Time.time;
 
         float progress = (Time.time - windupStarted) / windupDuration;
-        mobRenderer.color = Color.Lerp(restingColor, new Color(1f, 0.4f, 0.1f), progress);
+        mobRenderer.color = Color.Lerp(restingColor, new Color(0.45f, 1f, 0.35f), progress);
         if (progress < 1f) return;
 
         KineticProjectile.Launch(origin, target - origin, body, damage, projectileSpeed,
             shootingRange, projectileSprite, onPlayerDamaged);
+        if (fireClip != null)
+        {
+            FiringSoundEffect.Play(fireClip, origin);
+            FireSoundsPlayed++;
+        }
         windupStarted = -1f;
         mobRenderer.color = restingColor;
         nextWindupTime = Time.time + shotInterval - windupDuration;

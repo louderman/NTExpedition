@@ -54,6 +54,12 @@ public class UnarmedCombat : MonoBehaviour
     public float MinimumChargeTime => minimumChargeTime;
     public float ChargedDamageMultiplier => ChargedMultiplier;
     public float ChargedKnockbackMultiplier => chargedKnockbackMultiplier;
+    public float CurrentAttackDamage => AttackDamage;
+    public float CurrentPunchStun => PunchStun;
+    public float CurrentAttackCooldown => AttackCooldown;
+    public float CurrentShoveCooldown => Settings?.shoveCooldown ?? AttackCooldown;
+    public float CurrentShoveRange => ShoveRange;
+    public float CurrentShoveKnockback => ShoveKnockback;
 
 
     // AI-generated debug visualization only; mirrors the shove query.
@@ -75,7 +81,8 @@ public class UnarmedCombat : MonoBehaviour
     }
     
     public bool ApplyInput(WeaponController.AttackType attackType, WeaponController.AttackPower attackContext,
-        bool showShoveFx = true)
+        bool showShoveFx = true, float? shoveRangeOverride = null, float? shoveKnockbackOverride = null,
+        float? shoveStunOverride = null, float? shoveCooldownOverride = null)
     {
         if(attackContext == WeaponController.AttackPower.CancelCharge)
             {
@@ -118,9 +125,9 @@ public class UnarmedCombat : MonoBehaviour
         }
         if(attackType == WeaponController.AttackType.SecondaryAttack && !attackDebounce)
         {
-            Shove(showShoveFx);
+            Shove(showShoveFx, shoveRangeOverride, shoveKnockbackOverride, shoveStunOverride);
             attackDebounce = true;
-            StartCoroutine(Cooldown(Settings?.shoveCooldown ?? AttackCooldown, true));
+            StartCoroutine(Cooldown(shoveCooldownOverride ?? Settings?.shoveCooldown ?? AttackCooldown, true));
             return true;
         }
         return false;
@@ -148,7 +155,7 @@ public class UnarmedCombat : MonoBehaviour
         Vector2 godHelpMe = new Vector2(transform.position.x, transform.position.y);
         Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (AttackRange / 2);
         float angle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(AttackRange, 1), angle);
+        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(AttackRange, 0.65f), angle);
 
         Quaternion hitboxRotation = Quaternion.Euler(0f, 0f, angle - 90f);
         GameObject effect = Instantiate(shoveFX, hitboxPosition, hitboxRotation);
@@ -161,43 +168,33 @@ public class UnarmedCombat : MonoBehaviour
         // AI-generated debug visualization only: show this shove box for one second.
         debugBoxCenter = hitboxPosition;
         debugBoxAngle = angle;
-        debugBoxSize = new Vector2(AttackRange, 1);
+        debugBoxSize = new Vector2(AttackRange, 0.65f);
         debugBoxUntil = Time.time + 1f;
         // end of AI generated code
 
         Vector2 impulseVector = toMouse.normalized * ShoveKnockback;
 
-        // One body, one damage application — the same rule the bat swing follows. OverlapBoxAll returns
-        // every collider on a body, so without this set a target with two colliders takes the punch twice.
-        var punchedBodies = new HashSet<Rigidbody2D>();
+        // A fist is a single-target jab. Collapse multi-collider entities, then select nearest
+        // living Health body; instance id is a stable tie-breaker for this runtime's object model.
+        Rigidbody2D targetBody = allHit
+            .Where(hit => hit != null && hit.attachedRigidbody != null && hit.attachedRigidbody != protagBody)
+            .Select(hit => hit.attachedRigidbody)
+            .Distinct()
+            .Where(body => { var h = body.GetComponent<Health>(); return h != null && h.CurrentHP > 0f; })
+            .OrderBy(body => Vector2.SqrMagnitude((Vector2)body.worldCenterOfMass - (Vector2)transform.position))
+            .ThenBy(body => body.GetHashCode())
+            .FirstOrDefault();
         int damagedTargets = 0;
-        foreach(Collider2D hit in allHit)
+        if (targetBody != null && AttackDamage > 0f)
         {
-            if(hit.attachedRigidbody == protagBody || hit.attachedRigidbody == null)
-            {
-                continue;
-            }
-            Rigidbody2D targetBody = hit.attachedRigidbody;
-            if (!punchedBodies.Add(targetBody)) continue;
             Health mobHealth = targetBody.GetComponent<Health>();
-            if(mobHealth != null)
-            {
-                // AI-assisted: recoil only living damageable mobs; death response stays in MobDeath.
-                if (mobHealth.CurrentHP > 0f && AttackDamage > 0f)
-                {
-                    MobMovement movement = targetBody.GetComponent<MobMovement>();
-                    if (movement != null)
-                        movement.OnKnockback(toMouse.normalized * PunchKnockback * knockbackScale,
-                            PunchStun);
-                    mobHealth.TakeDamage(AttackDamage * damageScale *
-                        (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
-                    damagedTargets++;
-                }
-            }
-            else
-            {
-                Debug.Log("you aint breaking this, dummy.");
-            }
+            MobMovement movement = targetBody.GetComponent<MobMovement>();
+            if (movement != null)
+                movement.OnKnockback(toMouse.normalized * PunchKnockback * knockbackScale, PunchStun,
+                    interrupt: PunchStun > 0f);
+            mobHealth.TakeDamage(AttackDamage * damageScale *
+                (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
+            damagedTargets = 1;
         }
         // The impact sound belongs to a connecting punch, not to any overlap: swinging at the player's own
         // body or at an indestructible prop used to play it for free.
@@ -215,15 +212,19 @@ public class UnarmedCombat : MonoBehaviour
         StartCoroutine(PlayShoveAnimation(originVector, destinationVector));
     }
 
-    void Shove(bool showFx)
+    void Shove(bool showFx, float? rangeOverride = null, float? knockbackOverride = null, float? stunOverride = null)
     {
+        float effectiveRange = rangeOverride ?? ShoveRange;
+        float effectiveKnockback = knockbackOverride ?? ShoveKnockback;
+        float effectiveStun = stunOverride ?? ShoveStun;
+
         Vector2 mouseScreen = actionManager.crosshairPosition; // reads pixel perfect position of mouse
         Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(mouseScreen); // converts that to an actual point in realspace
         Vector2 toMouse = mouseWorld - transform.position; // constructs the vector from player to mouse
         Vector2 godHelpMe = new Vector2(transform.position.x, transform.position.y);
-        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (ShoveRange / 2);
+        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (effectiveRange / 2);
         float angle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(ShoveRange, 1), angle);
+        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(effectiveRange, 1), angle);
 
         if (showFx)
         {
@@ -235,32 +236,28 @@ public class UnarmedCombat : MonoBehaviour
         // AI-generated debug visualization only: show this shove box for one second.
         debugBoxCenter = hitboxPosition;
         debugBoxAngle = angle;
-        debugBoxSize = new Vector2(ShoveRange, 1);
+        debugBoxSize = new Vector2(effectiveRange, 1);
         debugBoxUntil = Time.time + 1f;
         // end of AI generated code
 
-        Vector2 impulseVector = toMouse.normalized * ShoveKnockback;
+        Vector2 impulseVector = toMouse.normalized * effectiveKnockback;
 
-        foreach(Collider2D hit in allHit)
+        // Unarmed shove is a single-target action: select the nearest rigidbody once even if
+        // multiple colliders overlap it. Bat shove overrides range/knockback via BatSettings.
+        Rigidbody2D shoveTarget = allHit
+            .Where(hit => hit != null && hit.attachedRigidbody != null && hit.attachedRigidbody != protagBody)
+            .Select(hit => hit.attachedRigidbody)
+            .Distinct()
+            .OrderBy(body => Vector2.SqrMagnitude((Vector2)body.worldCenterOfMass - (Vector2)transform.position))
+            .ThenBy(body => body.GetHashCode())
+            .FirstOrDefault();
+        if (shoveTarget != null)
         {
-            if(hit.attachedRigidbody == protagBody || hit.attachedRigidbody == null)
-            {
-                continue;
-            }
-            Debug.Log($"Entities hit: {hit}");
-            Rigidbody2D targetBody = hit.attachedRigidbody;
-            MobMovement mobMovement = targetBody.GetComponent<MobMovement>();
-            if(mobMovement != null)
-            {
-                mobMovement.OnShove(impulseVector, ShoveStun);
-            }
+            var movement = shoveTarget.GetComponent<MobMovement>();
+            if (movement != null)
+                movement.OnShove(impulseVector, effectiveStun);
             else
-            {
-                targetBody.AddForce(impulseVector, ForceMode2D.Impulse);
-            }
-        }
-        if(allHit.Count() > 0)
-        {
+                shoveTarget.AddForce(impulseVector, ForceMode2D.Impulse);
             shoveAudio.Play();
         }
         SpriteRenderer spriteChild = protagBody.GetComponentInChildren<SpriteRenderer>();
