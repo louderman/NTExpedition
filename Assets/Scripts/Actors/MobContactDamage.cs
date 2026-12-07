@@ -22,8 +22,10 @@ public class MobContactDamage : MonoBehaviour
     private MobAttackFeedback feedback;
     private bool feedbackResolved;
 
-    public int Damage => damage;
-    public float Interval => interval;
+    private EnemySettings Settings => GetComponent<MobMovement>()?.Settings;
+    public int Damage => Settings?.attackDamage ?? damage;
+    public float Interval => Settings?.attackCooldown ?? interval;
+    public float AttackRange => Settings?.attackRange ?? 0f;
     /// <summary>Hits this component actually raised. Diagnostic for the self-test.</summary>
     public int BurstsRaised { get; private set; }
     public bool CanHit => Time.time >= nextHit;
@@ -84,8 +86,8 @@ public class MobContactDamage : MonoBehaviour
 
     void RaiseBurst()
     {
-        nextHit = Time.time + interval;
+        nextHit = Time.time + Interval;
         BurstsRaised++;
-        if (onPlayerDamaged != null) onPlayerDamaged.Raise(damage);
+        if (onPlayerDamaged != null) onPlayerDamaged.Raise(Damage);
     }
 }

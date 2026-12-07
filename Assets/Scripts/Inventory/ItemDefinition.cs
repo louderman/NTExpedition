@@ -10,6 +10,7 @@ public class ItemDefinition : ScriptableObject
     [SerializeField] float itemWeight;
     [Header("Melee weapon (optional)")]
     [SerializeField] bool isMeleeWeapon;
+    [SerializeField] MeleeWeaponSettings meleeSettings;
     [SerializeField, Min(0f)] float meleeDamage = 18f;
     [SerializeField, Min(0.1f)] float meleeRange = 1.5f;
     [SerializeField, Min(0.05f)] float meleeCooldown = 0.55f;
@@ -48,7 +49,10 @@ public class ItemDefinition : ScriptableObject
     [SerializeField] float wieldedDamageBonus;
     public bool TwoHanded => twoHanded;
     public string ShortName => string.IsNullOrEmpty(shortName) ? itemName : shortName;
-    public float WieldedDamageBonus => wieldedDamageBonus;
+    public MeleeWeaponSettings MeleeSettings => meleeSettings;
+    public float WieldedDamageBonus => meleeSettings is BatSettings bat
+        ? MeleeDamage * (bat.twoHandedDamageMultiplier - 1f)
+        : wieldedDamageBonus;
     public bool IsBag => isBag && bagCapacity.x > 0 && bagCapacity.y > 0;
     public Vector2Int BagCapacity => bagCapacity;
     public string ItemName => itemName;
@@ -56,12 +60,12 @@ public class ItemDefinition : ScriptableObject
     public Vector2Int ItemDimensions => itemDimensions;
     public float ItemWeight => itemWeight;
     public bool IsMeleeWeapon => isMeleeWeapon;
-    public float MeleeDamage => meleeDamage;
-    public float MeleeRange => meleeRange;
-    public float MeleeCooldown => meleeCooldown;
+    public float MeleeDamage => meleeSettings?.damage ?? meleeDamage;
+    public float MeleeRange => meleeSettings?.attackRange ?? meleeRange;
+    public float MeleeCooldown => meleeSettings?.attackCooldown ?? meleeCooldown;
     public float MeleeSwingArc => meleeSwingArc;
     public float MeleeSwingDuration => meleeSwingDuration;
-    public float MeleeKnockback => meleeKnockback;
+    public float MeleeKnockback => meleeSettings?.knockback ?? meleeKnockback;
     public float MeleeSpriteAngle => meleeSpriteAngle;
     public AudioClip MeleeSwingSound => meleeSwingSound;
     public AudioClip[] MeleeHitSounds => meleeHitSounds;

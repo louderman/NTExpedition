@@ -16,7 +16,14 @@ public class Health : MonoBehaviour
     
     void Awake()
     {
+        if (TryGetComponent<PlayerMovement>(out _) && GameplaySettings.Player != null)
+            maxHP = GameplaySettings.Player.health;
+        else if (TryGetComponent<MobMovement>(out var enemy) && enemy.Settings != null)
+            maxHP = enemy.Settings.health;
+        maxHP = Mathf.Max(1, maxHP);
         currentHP = maxHP;
+        if (TryGetComponent<MobMovement>(out _) && GameplaySettings.Debug?.showEnemyHealth == true)
+            gameObject.AddComponent<EnemyHealthDisplay>();
         HealthChanged?.Invoke(currentHP, maxHP);
     }
 
@@ -61,6 +68,8 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
+        if (GameplaySettings.Debug?.playerInvincibility == true && TryGetComponent<PlayerMovement>(out _))
+            return;
         if(CurrentHP <= 0)
         {
             return;

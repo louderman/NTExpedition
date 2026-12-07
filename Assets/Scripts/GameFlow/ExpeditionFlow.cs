@@ -25,7 +25,15 @@ public class ExpeditionFlow : MonoBehaviour
     public bool IsPaused { get; private set; }
     public bool IsGameOver { get; private set; }
 
+    private string worldNotice;
+    private float worldNoticeEndsAt;
     private bool navigating;
+
+    public void ShowWorldNotice(string notice)
+    {
+        worldNotice = notice;
+        worldNoticeEndsAt = Time.unscaledTime + 4f;
+    }
     private bool modalOpen;
     private PlayerInput playerInput;
     private BuffStateController buffs;
@@ -34,6 +42,13 @@ public class ExpeditionFlow : MonoBehaviour
 
     void Start()
     {
+        if (screen == Screen.World && GameplaySettings.Debug?.fullBright == true)
+        {
+            foreach (var light in FindObjectsByType<UnityEngine.Rendering.Universal.Light2D>(FindObjectsSortMode.None))
+                if (light.gameObject.scene == gameObject.scene &&
+                    light.lightType == UnityEngine.Rendering.Universal.Light2D.LightType.Global)
+                    light.intensity = 1f;
+        }
         Time.timeScale = 1f;
         if (player != null)
         {
@@ -64,9 +79,10 @@ public class ExpeditionFlow : MonoBehaviour
         EnsureAwayTimerStarted();
         bool aboardShip = player != null && HomeShipStaging.Instance != null &&
             HomeShipStaging.Instance.ContainsPoint(player.transform.position);
-        bool timerPaused = aboardShip || IsPaused || modalOpen || navigating;
+        bool timerDisabled = GameplaySettings.Debug?.disableExpeditionTimer == true;
+        bool timerPaused = timerDisabled || aboardShip || IsPaused || modalOpen || navigating;
         RoomRunState.TickAwayTimer(Time.deltaTime, timerPaused);
-        if (RoomRunState.AwayTimerStarted && RoomRunState.AwayTimeRemaining <= 0f)
+        if (!timerDisabled && RoomRunState.AwayTimerStarted && RoomRunState.AwayTimeRemaining <= 0f)
         {
             EndRun("Life support ran out");
             return;
@@ -74,27 +90,21 @@ public class ExpeditionFlow : MonoBehaviour
 
         if (menu != null && player != null)
         {
-            string buffLine = "Suit ready";
-            if (buffs != null)
-            {
-                if (buffs.IsInvincible) buffLine = $"Shield: {buffs.RemainingSeconds:0.0}s";
-                else if (buffs.IsOvercharged) buffLine = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
-            }
-
-            int secondsLeft = Mathf.CeilToInt(RoomRunState.AwayTimeRemaining);
-            string timerLine = $"O2 Remaining: {secondsLeft / 60:00}:{secondsLeft % 60:00}" + (aboardShip ? " (PAUSED)" : "");
-            // Dan's call (2026-11-24): the keyboard/mouse control prompt ("WASD move  ·  ...  ·  Esc pause") is
-            // gone from the in-game HUD. The status line keeps only what it is for: which world is running and
-            // the player's suit state. The bindings themselves are untouched - this was only ever the prompt.
-            menu.SetStatus(SceneManager.GetActiveScene().name + "  |  " + buffLine + "  |  " + timerLine);
+            menu.SetMode(player.combatMode);
+            menu.SetOxygen(RoomRunState.AwayTimeRemaining, OxygenDuration, timerPaused, timerDisabled);
+            string status = string.Empty;
+            if (Time.unscaledTime < worldNoticeEndsAt) status = worldNotice;
+            else if (player.IsSwitchingMode) status = $"Switching mode: {player.ModeSwitchRemaining:0.0}s";
+            else if (buffs != null && buffs.IsInvincible) status = $"Shield: {buffs.RemainingSeconds:0.0}s";
+            else if (buffs != null && buffs.IsOvercharged) status = $"Suit overcharge: {buffs.RemainingSeconds:0.0}s";
+            menu.SetStatus(status);
         }
     }
 
-    void EnsureAwayTimerStarted()
-    {
-        float duration = config != null ? config.awayFromShipTimeSeconds : 300f;
-        RoomRunState.StartAwayTimer(duration);
-    }
+    float OxygenDuration => GameplaySettings.Game?.roundDurationSeconds ??
+        (config != null ? config.awayFromShipTimeSeconds : 300f);
+
+    void EnsureAwayTimerStarted() => RoomRunState.StartAwayTimer(OxygenDuration);
 
     // Real disk persistence for the best score only; the current run score is ScriptableObject data.
     void OnRunScoreChanged(int value)

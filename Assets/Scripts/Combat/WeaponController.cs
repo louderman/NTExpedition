@@ -64,7 +64,7 @@ public class WeaponController : MonoBehaviour
 
     /// <summary>Serialized charge threshold, exposed so tests and diagnostics can read the real value.</summary>
     public float MinimumChargeTime => minimumChargeTime;
-    public float ChargeFullTime => chargeFullTime;
+    public float ChargeFullTime => ActiveWeaponDefinition?.MeleeSettings?.chargeTime ?? chargeFullTime;
 
     /// <summary>Swing clips actually started. Diagnostic counter for the executable self-test.</summary>
     public int SwingSoundsPlayed { get; private set; }
@@ -185,7 +185,7 @@ public class WeaponController : MonoBehaviour
             return;
         }
 
-        if (playerMovement == null || !playerMovement.combatMode) return;
+        if (playerMovement == null || !playerMovement.combatMode || playerMovement.IsSwitchingMode) return;
         var ranged = ActiveRangedWeapon;
         if (ranged != null)
         {
@@ -258,7 +258,8 @@ public class WeaponController : MonoBehaviour
         if (weaponAttackDebounce) return;
         Vector2 direction = AimDirection();
         weaponAttackDebounce = true;
-        float damageScale = Mathf.Lerp(1f, chargedDamageMultiplier, chargedFraction);
+        float damageScale = Mathf.Lerp(1f, weapon.MeleeSettings?.chargedDamageMultiplier ?? chargedDamageMultiplier,
+            chargedFraction);
         float knockbackScale = Mathf.Lerp(1f, chargedKnockbackMultiplier, chargedFraction);
         if (chargedFraction > 0f)
             Debug.Log($"Charged bat swing! ({chargedFraction:P0} charge, x{damageScale:0.00} damage)");
@@ -270,7 +271,7 @@ public class WeaponController : MonoBehaviour
     float ChargeFraction(float heldSeconds)
     {
         if (heldSeconds < minimumChargeTime) return 0f;
-        float span = Mathf.Max(.0001f, chargeFullTime - minimumChargeTime);
+        float span = Mathf.Max(.0001f, ChargeFullTime - minimumChargeTime);
         return Mathf.Clamp01((heldSeconds - minimumChargeTime) / span);
     }
 
@@ -499,7 +500,8 @@ public class WeaponController : MonoBehaviour
             var health = body.GetComponent<Health>();
             if (health == null || health.CurrentHP <= 0f) continue;
             var movement = body.GetComponent<MobMovement>();
-            if (movement != null) movement.OnKnockback(direction * weapon.MeleeKnockback * knockbackScale, .12f);
+            if (movement != null) movement.OnKnockback(direction * weapon.MeleeKnockback * knockbackScale,
+                weapon.MeleeSettings?.stunDuration ?? .12f);
             health.TakeDamage(damage);
             damagedCount++;
         }

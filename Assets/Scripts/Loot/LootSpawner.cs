@@ -160,7 +160,10 @@ public static class LootSpawner
                 rolled.Add(guaranteed[g] + ":" + entry.item.name);
             }
 
-            int rolls = Range(rng, point.MinRolls, point.MaxRolls);
+            float optionalChance = point.Pool.OptionalSpawnProbability;
+            int rolls = optionalChance >= 1f || (optionalChance > 0f && rng.NextDouble() < optionalChance)
+                ? Range(rng, point.MinRolls, point.MaxRolls)
+                : 0;
             for (int r = 0; r < rolls; r++)
             {
                 var entry = point.Pool.Roll(rng);

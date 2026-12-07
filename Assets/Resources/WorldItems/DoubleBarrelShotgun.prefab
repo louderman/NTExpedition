@@ -187,6 +187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RangedWeapon
   damage: 5
+  settings: {fileID: 11400000, guid: 6f04b4c0c22ea329677f36f83e6b10b1, type: 2}
   fireCooldown: 0.6667
   range: 200
   projectileSpeed: 20

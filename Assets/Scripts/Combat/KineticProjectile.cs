@@ -6,6 +6,7 @@ public class KineticProjectile : MonoBehaviour
     Vector2 direction;
     float damage;
     float healAmount;
+    float knockback;
     float speed;
     float remainingRange;
     IntGameEvent onPlayerDamaged;
@@ -13,11 +14,12 @@ public class KineticProjectile : MonoBehaviour
     // Enemy shots supply the player damage channel; ordinary weapon shots damage Health directly.
     public static void Launch(Vector2 origin, Vector2 direction, Rigidbody2D ownerBody,
         float shotDamage, float shotSpeed, float shotRange, Sprite projectileSprite,
-        IntGameEvent onPlayerDamaged = null)
+        IntGameEvent onPlayerDamaged = null, float knockback = 0f)
     {
         var projectile = Spawn("Kinetic bolt", origin, direction, ownerBody, shotSpeed, shotRange, projectileSprite);
         if (projectile == null) return;
         projectile.damage = shotDamage;
+        projectile.knockback = knockback;
         projectile.onPlayerDamaged = onPlayerDamaged;
     }
 
@@ -83,6 +85,8 @@ public class KineticProjectile : MonoBehaviour
                 (!health.TryGetComponent(out MobShellback shellback) || !shellback.BlocksProjectile(direction)))
             {
                 health.TakeDamage(damage);
+                if (knockback > 0f && health.CurrentHP > 0f && health.TryGetComponent<MobMovement>(out var mob))
+                    mob.OnKnockback(direction * knockback, .12f);
             }
             transform.position = hit.point;
             Destroy(gameObject);

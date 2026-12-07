@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31e6afafaa187c5e1db6c5e3d0ac94a1, type: 3}
+  m_Name: Baseball Bat
+  m_EditorClassIdentifier: Assembly-CSharp::BatSettings
+  damage: 18
+  attackCooldown: 0.55
+  attackRange: 1.5
+  knockback: 0.8
+  stunDuration: 0.12
+  chargedDamageMultiplier: 2
+  chargeTime: 1
+  twoHandedDamageMultiplier: 1.2777777777777777

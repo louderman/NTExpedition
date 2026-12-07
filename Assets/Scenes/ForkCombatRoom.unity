@@ -5800,7 +5800,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!212 &205145468
 SpriteRenderer:
   serializedVersion: 3
@@ -13949,7 +13949,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -16715,7 +16715,7 @@ MonoBehaviour:
     rid: 8911493939420463104
   m_FalloffIntensity: 0.5
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1
+  m_Intensity: 0
   m_LightVolumeIntensity: 1
   m_LightVolumeEnabled: 0
   m_ApplyToSortingLayers: 00000000i
@@ -58300,6 +58300,7 @@ GameObject:
   - component: {fileID: 1718987747}
   - component: {fileID: 1718987746}
   - component: {fileID: 1718987745}
+  - component: {fileID: 8901700010}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -90947,6 +90948,19 @@ PrefabInstance:
       addedObject: {fileID: 1909968496}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 01b5d414ce755c3eb45ea3a0f4491432, type: 3}
+--- !u!114 &8901700010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1718987721}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c984e40fd8024489a1eb9d147cc87dde, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ExpeditionFlashlight
+  settings: {fileID: 11400000, guid: 2bd15f1ab5504f93829609d4cc90dcb3, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

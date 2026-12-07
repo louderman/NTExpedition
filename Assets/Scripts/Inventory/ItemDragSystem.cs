@@ -124,7 +124,8 @@ public class ItemDragSystem : MonoBehaviour
     // A toggled fixture drag is no longer ended by the modifier, so it needs its own "lost it" rule: once the
     // crate is left further away than the leash plus one reach (e.g. snagged behind a wall the sweep will not
     // pass), the hold breaks and the hand booking is freed instead of staying occupied out of sight.
-    float FixtureBreakDistance => maxDragRadius + grabRange;
+    float GrabDistance => GameplaySettings.Interaction?.grabDistance ?? grabRange;
+    float FixtureBreakDistance => maxDragRadius + GrabDistance;
 
     void Update()
     {
@@ -133,7 +134,8 @@ public class ItemDragSystem : MonoBehaviour
         if (draggedTarget != null && !Alive(draggedTarget)) { Drop(); return; }
         if (!IsDragging) { pulling = false; pullInputHeld = false; steerArmed = false; return; }   // Unity's null check also covers a destroyed item
         if (Time.timeScale == 0f) return;
-        if ((dragged != null && !CtrlHeld) || !CanKeepDragging()) { Drop(); return; }
+        if ((movement != null && movement.IsSwitchingMode) ||
+            (dragged != null && !CtrlHeld) || !CanKeepDragging()) { Drop(); return; }
 
 
         // Re-checked every frame, before the move: entering combat or switching away from the hand that began
@@ -156,9 +158,37 @@ public class ItemDragSystem : MonoBehaviour
             target = player + (item - player).normalized * maxDragRadius;
         }
 
-        Vector2 next = Vector2.MoveTowards(item, target, (pulling ? pullSpeed : followSpeed) * Time.deltaTime);
-        if (next == item) return;
-        DraggedTransform.position = Sweep(item, next);
+        var settings = GameplaySettings.Interaction;
+        bool draggingCrate = draggedTarget is StorageCrate;
+        float speed = pulling ? pullSpeed : followSpeed;
+        if (draggingCrate && settings != null) speed = settings.crateDraggingSpeed;
+        Vector2 next = Vector2.MoveTowards(item, target, speed * Time.deltaTime);
+        if (next != item) DraggedTransform.position = Sweep(item, next);
+
+        if (draggingCrate && settings != null) RotateCrate(settings.crateRotationSpeed);
+    }
+
+    void RotateCrate(float degreesPerSecond)
+    {
+        var keyboard = Keyboard.current;
+        if (keyboard == null || degreesPerSecond <= 0f || ExpeditionMenu.PointerOverInterface()) return;
+        int direction = (keyboard.jKey.isPressed ? 1 : 0) - (keyboard.lKey.isPressed ? 1 : 0);
+        if (direction == 0) return;
+
+        var target = DraggedTransform;
+        Quaternion previous = target.rotation;
+        target.Rotate(0f, 0f, direction * degreesPerSecond * Time.deltaTime);
+        Physics2D.SyncTransforms();
+        var hits = new System.Collections.Generic.List<Collider2D>();
+        var filter = new ContactFilter2D { useTriggers = false };
+        DraggedCollider.Overlap(filter, hits);
+        foreach (var hit in hits)
+        {
+            if (hit.transform.IsChildOf(target)) continue;
+            target.rotation = previous;
+            Physics2D.SyncTransforms();
+            break;
+        }
     }
 
     // Scene unload / disable: forget the drag silently, the target belongs to the outgoing scene - and free
@@ -376,7 +406,7 @@ public class ItemDragSystem : MonoBehaviour
     bool IsInReach(Collider2D collider)
     {
         return collider != null && collider.enabled &&
-            Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= grabRange;
+            Vector2.Distance(transform.position, collider.ClosestPoint(transform.position)) <= GrabDistance;
     }
 
     struct DragPick

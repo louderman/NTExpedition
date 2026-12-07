@@ -124,6 +124,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abf7eb0e6b5594720b96fd4f85ef6145, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MobMovement
+  settings: {fileID: 11400000, guid: cef8e6d0ef32a2320bc17636c41893e4, type: 2}
   moveSpeed: 0.6
   isStunned: 0
   mobRenderer: {fileID: 7323336354218140562}

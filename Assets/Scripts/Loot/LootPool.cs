@@ -28,6 +28,8 @@ public class LootPool : ScriptableObject
         [Min(1)] public int maxAmount = 1;
     }
 
+    public virtual float OptionalSpawnProbability => 1f;
+
     [SerializeField] private Entry[] entries = new Entry[0];
 
     public Entry[] Entries => entries ?? Array.Empty<Entry>();

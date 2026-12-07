@@ -118,7 +118,9 @@ public class CombatRoomGenerator : MonoBehaviour
 
     float WeightAt(int index)
     {
-        return index < enemyWeights.Count ? Mathf.Max(0f, enemyWeights[index]) : 1f;
+        float fallback = index < enemyWeights.Count ? Mathf.Max(0f, enemyWeights[index]) : 1f;
+        var settings = enemyPrefabs[index]?.GetComponent<MobMovement>()?.Settings;
+        return GameplaySettings.EnemySpawns?.WeightFor(settings, fallback) ?? fallback;
     }
 
     static void Shuffle<T>(IList<T> items)

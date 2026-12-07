@@ -9,6 +9,18 @@ using UnityEngine.InputSystem;
 public class UnarmedCombat : MonoBehaviour
 {
     private Boolean attackDebounce = false;
+    private UnarmedSettings Settings => GameplaySettings.Unarmed;
+    private float AttackRange => Settings?.attackRange ?? attackRange;
+    private float AttackDamage => Settings?.damage ?? attackDamage;
+    private float AttackCooldown => Settings?.attackCooldown ?? attackCooldown;
+    private float PunchKnockback => Settings?.knockback ?? punchKnockbackStrength;
+    private float PunchStun => Settings?.stunDuration ?? punchKnockbackDuration;
+    private float FullChargeTime => Settings?.chargeTime ?? chargeFullTime;
+    private float ChargedMultiplier => Settings?.chargedDamageMultiplier ?? chargedDamageMultiplier;
+    private float ShoveKnockback => Settings?.shoveKnockback ?? shoveStrength;
+    private float ShoveStun => Settings?.shoveStunDuration ?? shoveDuration;
+    private float ShoveRange => Settings?.shoveRange ?? AttackRange;
+
     [SerializeField] float attackRange;
     [SerializeField] float attackDamage;
     [SerializeField, Min(0f)] float punchKnockbackStrength = 0.5f;
@@ -37,10 +49,10 @@ public class UnarmedCombat : MonoBehaviour
     private bool _isCharging = false;
     public bool IsCharging {get { return _isCharging;}}
 
-    /// <summary>0 below the charge threshold, ramping to 1 at chargeFullTime.</summary>
+    /// <summary>0 below the charge threshold, ramping to 1 at FullChargeTime.</summary>
     public float ChargeFraction01 => _isCharging ? ChargeFraction(Time.time - chargeStartedAt) : 0f;
     public float MinimumChargeTime => minimumChargeTime;
-    public float ChargedDamageMultiplier => chargedDamageMultiplier;
+    public float ChargedDamageMultiplier => ChargedMultiplier;
     public float ChargedKnockbackMultiplier => chargedKnockbackMultiplier;
 
 
@@ -81,7 +93,7 @@ public class UnarmedCombat : MonoBehaviour
                 Debug.Log("Quick Punch!");
                 Punch();
                 attackDebounce = true;
-                StartCoroutine(Cooldown(attackCooldown, true));
+                StartCoroutine(Cooldown(AttackCooldown, true));
                 return true;
             }
             if(attackContext == WeaponController.AttackPower.BeginCharge && !attackDebounce)
@@ -96,10 +108,10 @@ public class UnarmedCombat : MonoBehaviour
                 if(!wasCharging || attackDebounce) return false;
                 float fraction = ChargeFraction(Time.time - chargeStartedAt);
                 Debug.Log($"Charged Punch! ({fraction:P0} charge)");
-                Punch(Mathf.Lerp(1f, chargedDamageMultiplier, fraction),
+                Punch(Mathf.Lerp(1f, ChargedMultiplier, fraction),
                     Mathf.Lerp(1f, chargedKnockbackMultiplier, fraction), fraction);
                 attackDebounce = true;
-                StartCoroutine(Cooldown(attackCooldown, true));
+                StartCoroutine(Cooldown(AttackCooldown, true));
                 return true;
             }
         
@@ -108,7 +120,7 @@ public class UnarmedCombat : MonoBehaviour
         {
             Shove(showShoveFx);
             attackDebounce = true;
-            StartCoroutine(Cooldown(attackCooldown, true));
+            StartCoroutine(Cooldown(Settings?.shoveCooldown ?? AttackCooldown, true));
             return true;
         }
         return false;
@@ -124,7 +136,7 @@ public class UnarmedCombat : MonoBehaviour
     float ChargeFraction(float heldSeconds)
     {
         if (heldSeconds < minimumChargeTime) return 0f;
-        float span = Mathf.Max(.0001f, chargeFullTime - minimumChargeTime);
+        float span = Mathf.Max(.0001f, FullChargeTime - minimumChargeTime);
         return Mathf.Clamp01((heldSeconds - minimumChargeTime) / span);
     }
 
@@ -134,9 +146,9 @@ public class UnarmedCombat : MonoBehaviour
         Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(mouseScreen); // converts that to an actual point in realspace
         Vector2 toMouse = mouseWorld - transform.position; // constructs the vector from player to mouse
         Vector2 godHelpMe = new Vector2(transform.position.x, transform.position.y);
-        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (attackRange / 2);
+        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (AttackRange / 2);
         float angle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(attackRange, 1), angle);
+        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(AttackRange, 1), angle);
 
         Quaternion hitboxRotation = Quaternion.Euler(0f, 0f, angle - 90f);
         GameObject effect = Instantiate(shoveFX, hitboxPosition, hitboxRotation);
@@ -149,11 +161,11 @@ public class UnarmedCombat : MonoBehaviour
         // AI-generated debug visualization only: show this shove box for one second.
         debugBoxCenter = hitboxPosition;
         debugBoxAngle = angle;
-        debugBoxSize = new Vector2(attackRange, 1);
+        debugBoxSize = new Vector2(AttackRange, 1);
         debugBoxUntil = Time.time + 1f;
         // end of AI generated code
 
-        Vector2 impulseVector = toMouse.normalized * shoveStrength;
+        Vector2 impulseVector = toMouse.normalized * ShoveKnockback;
 
         // One body, one damage application — the same rule the bat swing follows. OverlapBoxAll returns
         // every collider on a body, so without this set a target with two colliders takes the punch twice.
@@ -171,13 +183,13 @@ public class UnarmedCombat : MonoBehaviour
             if(mobHealth != null)
             {
                 // AI-assisted: recoil only living damageable mobs; death response stays in MobDeath.
-                if (mobHealth.CurrentHP > 0f && attackDamage > 0f)
+                if (mobHealth.CurrentHP > 0f && AttackDamage > 0f)
                 {
                     MobMovement movement = targetBody.GetComponent<MobMovement>();
                     if (movement != null)
-                        movement.OnKnockback(toMouse.normalized * punchKnockbackStrength * knockbackScale,
-                            punchKnockbackDuration);
-                    mobHealth.TakeDamage(attackDamage * damageScale *
+                        movement.OnKnockback(toMouse.normalized * PunchKnockback * knockbackScale,
+                            PunchStun);
+                    mobHealth.TakeDamage(AttackDamage * damageScale *
                         (GetComponent<BuffStateController>()?.DamageMultiplier ?? 1f));
                     damagedTargets++;
                 }
@@ -209,9 +221,9 @@ public class UnarmedCombat : MonoBehaviour
         Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(mouseScreen); // converts that to an actual point in realspace
         Vector2 toMouse = mouseWorld - transform.position; // constructs the vector from player to mouse
         Vector2 godHelpMe = new Vector2(transform.position.x, transform.position.y);
-        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (attackRange / 2);
+        Vector2 hitboxPosition = godHelpMe + toMouse.normalized * (ShoveRange / 2);
         float angle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(attackRange, 1), angle);
+        Collider2D[] allHit = Physics2D.OverlapBoxAll(hitboxPosition, new Vector2(ShoveRange, 1), angle);
 
         if (showFx)
         {
@@ -223,11 +235,11 @@ public class UnarmedCombat : MonoBehaviour
         // AI-generated debug visualization only: show this shove box for one second.
         debugBoxCenter = hitboxPosition;
         debugBoxAngle = angle;
-        debugBoxSize = new Vector2(attackRange, 1);
+        debugBoxSize = new Vector2(ShoveRange, 1);
         debugBoxUntil = Time.time + 1f;
         // end of AI generated code
 
-        Vector2 impulseVector = toMouse.normalized * shoveStrength;
+        Vector2 impulseVector = toMouse.normalized * ShoveKnockback;
 
         foreach(Collider2D hit in allHit)
         {
@@ -240,7 +252,7 @@ public class UnarmedCombat : MonoBehaviour
             MobMovement mobMovement = targetBody.GetComponent<MobMovement>();
             if(mobMovement != null)
             {
-                mobMovement.OnShove(impulseVector, shoveDuration);
+                mobMovement.OnShove(impulseVector, ShoveStun);
             }
             else
             {

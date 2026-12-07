@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Minimal per-item ranged configuration. Ammo is intentionally unlimited: firing is gated only by cooldown.
+// Held weapon tuning comes from its asset. Ammo and cooldowns belong to the item instance.
 public class RangedWeapon : MonoBehaviour
 {
     public enum HeldDirection { South, North, East, West }
@@ -29,18 +29,19 @@ public class RangedWeapon : MonoBehaviour
     [SerializeField] Sprite[] wieldedRightSprites;
     [SerializeField] Sprite muzzleFlashSprite;
     [SerializeField] AudioClip fireSound;
-    float nextFireTime;
+    [SerializeField] private RangedWeaponSettings settings;
 
-    public float Damage => damage;
-    public float FireCooldown => fireCooldown;
+    float nextFireTime;
+    public float Damage => settings?.damagePerProjectile ?? damage;
+    public float FireCooldown => settings?.fireCooldown ?? fireCooldown;
     public float Range => range;
-    public float ProjectileSpeed => projectileSpeed;
+    public float ProjectileSpeed => settings?.projectileSpeed ?? projectileSpeed;
     public Sprite GlowSprite => glowSprite;
     public Sprite ProjectileSprite => projectileSprite;
     public bool SupportsTwoHandedUse => supportsTwoHandedUse;
     public bool RequiresWield => requiresWield;
-    public float OneHandedSpreadDegrees => oneHandedSpreadDegrees;
-    public float WieldedSpreadDegrees => wieldedSpreadDegrees;
+    public float OneHandedSpreadDegrees => settings?.projectileSpread ?? oneHandedSpreadDegrees;
+    public float WieldedSpreadDegrees => settings?.wieldedSpread ?? wieldedSpreadDegrees;
     public Sprite MuzzleFlashSprite => muzzleFlashSprite;
     public AudioClip FireSound => fireSound;
     public int ShotsFired { get; private set; }
@@ -74,7 +75,7 @@ public class RangedWeapon : MonoBehaviour
     {
         if (direction.sqrMagnitude < .0001f) return Vector2.zero;
         direction.Normalize();
-        float spread = wielded ? wieldedSpreadDegrees : oneHandedSpreadDegrees;
+        float spread = wielded ? WieldedSpreadDegrees : OneHandedSpreadDegrees;
         return Quaternion.Euler(0f, 0f, Random.Range(-spread, spread)) * direction;
     }
 
@@ -124,9 +125,10 @@ public class RangedWeapon : MonoBehaviour
             return FireOutcome.NotWielded;
         }
         var shotgun = GetComponent<ShotgunAmmo>();
-        if (shotgun != null && !shotgun.TrySpend(origin)) return FireOutcome.Empty;
+        if (shotgun != null && GameplaySettings.Debug?.unlimitedAmmunition != true &&
+            !shotgun.TrySpend(origin)) return FireOutcome.Empty;
         direction = ApplySpread(direction, wielded);
-        nextFireTime = Time.time + fireCooldown;
+        nextFireTime = Time.time + FireCooldown;
         LastShotDirection = direction;
         ShotsFired++;
         // Firing feedback, ported from Frontier's PKA: a 0.4 s muzzle flash at the muzzle plus the
@@ -134,14 +136,16 @@ public class RangedWeapon : MonoBehaviour
         // GameObject is inactive while carried.
         MuzzleFlashEffect.Spawn(muzzleFlashSprite, origin, direction);
         FiringSoundEffect.Play(fireSound, origin);
-        int count = shotgun != null ? ShotgunAmmo.PelletCount : 1;
+        var shotgunSettings = settings as ShotgunSettings;
+        int count = shotgun != null ? Mathf.Max(1, shotgunSettings?.projectileCount ?? ShotgunAmmo.PelletCount) : 1;
+        float pelletSpread = shotgunSettings?.projectileSpread ?? ShotgunAmmo.PelletSpreadDegrees;
         for (int i = 0; i < count; i++)
         {
-            float angle = count == 1 ? 0f : Mathf.Lerp(-ShotgunAmmo.PelletSpreadDegrees / 2f,
-                ShotgunAmmo.PelletSpreadDegrees / 2f, (float)i / (count - 1));
+            float angle = count == 1 ? 0f : Mathf.Lerp(-pelletSpread / 2f,
+                pelletSpread / 2f, (float)i / (count - 1));
             Vector2 pelletDirection = Quaternion.Euler(0, 0, angle) * direction;
-            KineticProjectile.Launch(origin, pelletDirection, owner, damage * damageMultiplier, projectileSpeed, range,
-                projectileSprite);
+            KineticProjectile.Launch(origin, pelletDirection, owner, Damage * damageMultiplier, ProjectileSpeed, range,
+                projectileSprite, knockback: settings?.knockback ?? 0f);
         }
         return FireOutcome.Fired;
     }

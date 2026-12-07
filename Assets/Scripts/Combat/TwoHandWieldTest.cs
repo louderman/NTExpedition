@@ -66,7 +66,7 @@ public class TwoHandWieldTest : MonoBehaviour
         yield return null;
 
         // ============================================================ A. authored loot pool
-        var pool = Resources.Load<LootPool>("Loot/ExplorationLoot");
+        var pool = Resources.Load<LootPool>("ExplorationLoot");
         Check(pool != null && !pool.IsEmpty, "the authored loot pool loads");
         if (pool != null)
         {

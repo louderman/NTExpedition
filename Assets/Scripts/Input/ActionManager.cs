@@ -16,6 +16,8 @@ public class ActionManager : MonoBehaviour
     private InputAction unloadAction;
     private InputAction dragGrabAction;
     private InputAction dragPullAction;
+    private bool ActionsBlocked => Time.timeScale == 0f ||
+        (playerMovement != null && playerMovement.IsSwitchingMode);
     void OnEnable()
     {
         var playerInput = GetComponent<PlayerInput>();
@@ -61,7 +63,7 @@ public class ActionManager : MonoBehaviour
     }
     public void OnReleaseItem(InputAction.CallbackContext context)
     {
-        if (!context.performed || Time.timeScale == 0 || handSystem == null) return;
+        if (!context.performed || ActionsBlocked || handSystem == null) return;
         var keyboard = context.control.device as Keyboard;
         bool throwing = keyboard != null && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
         handSystem.ReleaseActiveItem(throwing, crosshairPosition);
@@ -70,14 +72,15 @@ public class ActionManager : MonoBehaviour
     // R: load a shell into the chamber-fed shotgun (the existing hand/weapon systems, no new framework).
     public void OnReload(InputAction.CallbackContext context)
     {
-        if (!context.performed || Time.timeScale == 0f || handSystem == null) return;
+        if (!context.performed || ActionsBlocked || handSystem == null) return;
+        if (InventorySandbox.HasActiveDrag) return;
         handSystem.TryOperateShotgun();
     }
 
     // G: eject the loaded shells back onto the floor.
     public void OnUnload(InputAction.CallbackContext context)
     {
-        if (!context.performed || Time.timeScale == 0f || handSystem == null) return;
+        if (!context.performed || ActionsBlocked || handSystem == null) return;
         handSystem.TryUnloadShotgun();
     }
 
@@ -87,7 +90,7 @@ public class ActionManager : MonoBehaviour
     // crate itself lets it go. The action fires once per press, so a held button never re-toggles.
     public void OnDragGrab(InputAction.CallbackContext context)
     {
-        if (!context.performed || Time.timeScale == 0f || dragSystem == null) return;
+        if (!context.performed || ActionsBlocked || dragSystem == null) return;
         if (dragSystem.IsDragging) { dragSystem.HandleGrabPressWhileDragging(crosshairPosition); return; }
         dragSystem.TryGrab(crosshairPosition);
     }
@@ -96,7 +99,7 @@ public class ActionManager : MonoBehaviour
     public void OnDragPull(InputAction.CallbackContext context)
     {
         if (dragSystem == null) return;
-        if (context.performed) dragSystem.SetPull(true);
+        if (context.performed && !ActionsBlocked) dragSystem.SetPull(true);
         else if (context.canceled) dragSystem.SetPull(false);
     }
 
@@ -117,7 +120,7 @@ public class ActionManager : MonoBehaviour
     // to the actor FSM, which only casts from states that declare an Attack action.
     public void OnPowerupAttack(InputAction.CallbackContext context)
     {
-        if (!context.performed || Time.timeScale == 0f) return;
+        if (!context.performed || ActionsBlocked) return;
         if (weaponController != null && weaponController.TryToggleTwoHandWield()) return;
         if (actorState != null) actorState.Fire();
     }
@@ -146,7 +149,7 @@ public class ActionManager : MonoBehaviour
 
     public void OnToggleCombat(InputAction.CallbackContext context)
     {
-        if (Time.timeScale == 0f) return;
+        if (ActionsBlocked) return;
         if(context.performed)
         {
             if(playerMovement.combatMode)
@@ -161,7 +164,7 @@ public class ActionManager : MonoBehaviour
     }
     public void OnPrimaryAttack(InputAction.CallbackContext context)
     {
-        if (Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface())
+        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface())
         {
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
             return;
@@ -195,7 +198,7 @@ public class ActionManager : MonoBehaviour
     }
     public void OnSecondaryAttack(InputAction.CallbackContext context)
     {
-        if (Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) return;
+        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface()) return;
         if(context.performed)
         {
             // While dragging, the right button reels the item in instead of firing a secondary attack.
@@ -205,7 +208,7 @@ public class ActionManager : MonoBehaviour
     }
     public void OnSwapHands(InputAction.CallbackContext context)
     {
-        if (Time.timeScale == 0f) return;
+        if (ActionsBlocked) return;
         // if there is a player stun state this shouldnt happen
         // pretty far out in terms of features to implement, though.
         if(context.performed)

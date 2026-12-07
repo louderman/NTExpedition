@@ -26,6 +26,15 @@ public class MobShellback : MonoBehaviour
     void Awake()
     {
         movement = GetComponent<MobMovement>();
+        if (movement.Settings is LungerEnemySettings settings)
+        {
+            lungeRange = settings.attackRange;
+            windupDuration = settings.chargeWindupTime;
+            lungeSpeed = Mathf.Max(0.1f, settings.chargeSpeed);
+            lungeDuration = settings.chargeDistance / lungeSpeed;
+            recoveryDuration = settings.attackCooldown;
+            damage = settings.attackDamage;
+        }
         health = GetComponent<Health>();
         body = GetComponent<Rigidbody2D>();
         mobRenderer = GetComponentInChildren<SpriteRenderer>();

@@ -25,6 +25,7 @@ public class StorageCrate : MonoBehaviour, IDragTarget
     private bool isOpen;
 
     // ---------------------------------------------------------------- IDragTarget (world-only dragging)
+    public InventoryContainer Storage => inventoryUI != null ? inventoryUI.bag : null;
     public Transform DragTransform => transform;
     public Collider2D DragCollider => crateCollider;
     public string DragLabel => name;
@@ -77,13 +78,13 @@ public class StorageCrate : MonoBehaviour, IDragTarget
         bool inRange = Vector2.Distance(
             player.transform.position,
             crateCollider.ClosestPoint(player.transform.position)
-        ) <= interactionDistance;
+        ) <= (GameplaySettings.Interaction?.grabDistance ?? interactionDistance);
 
         // Close the crate if the player moves too far away.
-        if (isOpen && (!inRange || player.combatMode))
+        if (isOpen && (!inRange || player.combatMode || player.IsSwitchingMode))
             SetOpen(false);
 
-        if (!inRange || player.combatMode || Time.timeScale == 0f)
+        if (!inRange || player.combatMode || player.IsSwitchingMode || Time.timeScale == 0f)
             return;
 
         // Ctrl + left click is the drag modifier: with Ctrl held the click means "drag this crate", so the
