@@ -1,15 +1,7 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Renders the player's Health into the HUD meter (the UGUI Slider on the MarioLabUI
-// canvas). This is the game's only player-health readout: every scene that has a player
-// wires its Slider here, and no other script or HUD prefab shows HP.
-//
-// The meter is also the widget that used to read as a stray green bar: the authored Fill
-// was a fixed neon-green (0.239, 1, 0) capsule over an invisible track, so it never
-// changed and never looked like a meter. The tinting below is what makes it read as one --
-// full green when healthy, amber when hurt, red when critical -- and it is driven from the
-// same HealthChanged event, so there is still exactly one source of truth for HP.
 public class HealthUi : MonoBehaviour
 {
     [SerializeField] Health health;
@@ -18,15 +10,30 @@ public class HealthUi : MonoBehaviour
     // (Slider/Fill Area/Fill), so no extra scene wiring is required.
     [SerializeField] Image fill;
 
-    // Track colour = InventorySandbox.Frame, the flat panel colour the HUD's IMGUI
-    // storage panel and the hand-status row backdrops already use.
-    static readonly Color Healthy = new Color(0.35f, 0.72f, 0.30f, 1f);
+    static readonly Color Healthy = new Color32(92, 169, 75, 255);
     static readonly Color Hurt = new Color(0.96f, 0.66f, 0.16f, 1f);     // project accent orange
     static readonly Color Critical = new Color(0.86f, 0.26f, 0.22f, 1f);
 
+    TMP_Text valueLabel;
+    Image meter;
+
     void Start()
     {
-        if (health != null && slider != null) DisplayHealth(health.CurrentHP, health.MaxHP);
+        if (health == null || slider == null) return;
+        var panel = GameplayUiStyle.Block(slider.transform.parent, "Health HUD", GameplayUiStyle.Panel);
+        GameplayUiStyle.Frame(panel, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        GameplayUiStyle.Place(panel.rectTransform, Vector2.zero, new Vector2(12, 14), new Vector2(185, 40));
+        var title = GameplayUiStyle.Label(panel.transform, "Health label", "+  HEALTH", 13, TextAlignmentOptions.MidlineLeft);
+        GameplayUiStyle.Place(title.rectTransform, new Vector2(0, 1), new Vector2(9, -2), new Vector2(88, 22));
+        valueLabel = GameplayUiStyle.Label(panel.transform, "Health value", "", 13, TextAlignmentOptions.MidlineRight);
+        GameplayUiStyle.Place(valueLabel.rectTransform, Vector2.one, new Vector2(-9, -2), new Vector2(78, 22));
+        var track = GameplayUiStyle.Block(panel.transform, "Health track", GameplayUiStyle.Track);
+        GameplayUiStyle.Place(track.rectTransform, Vector2.zero, new Vector2(9, 8), new Vector2(167, 8));
+        meter = GameplayUiStyle.Block(track.transform, "Health fill", Healthy);
+        GameplayUiStyle.Place(meter.rectTransform, Vector2.zero, Vector2.zero, track.rectTransform.sizeDelta);
+        foreach (var image in slider.GetComponentsInChildren<Image>(true)) image.enabled = false;
+        slider.interactable = false;
+        DisplayHealth(health.CurrentHP, health.MaxHP);
     }
 
     void OnEnable()
@@ -47,7 +54,12 @@ public class HealthUi : MonoBehaviour
         slider.maxValue = maxHP;
         slider.value = currentHP;
         if (fill == null) fill = FindFill(slider);
-        if (fill != null) fill.color = ColourFor(maxHP > 0 ? currentHP / maxHP : 0f);
+        float fraction = maxHP > 0 ? Mathf.Clamp01(currentHP / maxHP) : 0f;
+        if (fill != null) fill.color = ColourFor(fraction);
+        if (meter == null) return;
+        meter.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 167 * fraction);
+        meter.color = ColourFor(fraction);
+        valueLabel.text = $"{Mathf.CeilToInt(currentHP)} / {maxHP}";
     }
 
     // Three bands, not a gradient: the HUD is flat, and hard bands stay legible at the

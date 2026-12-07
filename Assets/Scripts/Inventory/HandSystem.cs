@@ -36,7 +36,11 @@ public class HandSystem : MonoBehaviour
     public ItemComponent WieldedItem => hasWieldReservation ? wieldedItem : null;
     public bool HoverInRange { get; private set; }
 
-    void Awake() { movement = GetComponent<PlayerMovement>(); }
+    void Awake()
+    {
+        movement = GetComponent<PlayerMovement>();
+        if (movement != null) BackpackEquipment.For(this);
+    }
     public ItemComponent HeldItem(HandSlot hand) => hand == HandSlot.Left ? leftItem : rightItem;
     public bool IsHandReserved(HandSlot hand) => hasWieldReservation && reservedHand == hand;
     public bool IsTwoHandWielded(ItemComponent item) => hasWieldReservation && item != null && wieldedItem == item;
@@ -267,27 +271,40 @@ public class HandSystem : MonoBehaviour
         return true;
     }
 
-    public bool TryTakeItemFromInventory(InventoryContainer container, ItemComponent item)
+    internal bool TryStoreHeldItem(HandSlot source, ItemComponent item, InventoryContainer container,
+        Vector2Int position, int rotation)
     {
-        HandSlot hand = CurrentHandSlot;
+        if (item == null || HeldItem(source) != item || IsDragHandReserved(source) ||
+            !container.TryPlace(item, position, rotation)) return false;
+        TryUnwield(item);
+        SetHeldItem(source, null);
+        item.transform.SetParent(container.transform, true);
+        return true;
+    }
 
-        if (container == null || item == null || HeldItem(hand) != null || IsDragHandReserved(hand))
-            return false;
+    internal bool TryTransferHeldItem(HandSlot source, HandSlot destination, ItemComponent item)
+    {
+        if (source == destination || item == null || HeldItem(source) != item || IsDragHandReserved(source) ||
+            HeldItem(destination) != null || IsHandReserved(destination) || IsDragHandReserved(destination)) return false;
+        TryUnwield(item);
+        SetHeldItems(source, null, destination, item);
+        return true;
+    }
 
-        if (!container.Remove(item))
-            return false;
+    public bool TryTakeItemFromInventory(InventoryContainer container, ItemComponent item)
+        => TryTakeItemFromInventory(container, item, CurrentHandSlot);
 
-        if (hand == HandSlot.Left)
-            leftItem = item;
-        else
-            rightItem = item;
+    internal bool TryTakeItemFromInventory(InventoryContainer container, ItemComponent item, HandSlot hand)
+    {
+        if (container == null || item == null || HeldItem(hand) != null || IsHandReserved(hand) ||
+            IsDragHandReserved(hand) || !container.Remove(item)) return false;
 
         item.transform.SetParent(transform, true);
         item.gameObject.SetActive(false);
-        HeldItemChanged?.Invoke(hand, item);
-
+        SetHeldItem(hand, item);
         return true;
     }
+
     // Reload (R) / unload (G) for a chamber-fed gun. Upstream: InteractUsingEvent inserts a whitelisted
     // cartridge (refused at BallisticAmmoProvider capacity), and the "Cycle" verb ejects a live round.
     public bool TryOperateShotgun()
@@ -404,7 +421,7 @@ public class HandSystem : MonoBehaviour
         var mouse = Mouse.current;
         if (Time.timeScale == 0 || mouse == null || Camera.main == null) { ClearHover(); return; }
         Vector2 screen = mouse.position.ReadValue();
-        if (ExpeditionMenu.PointerOverInterface() || InventorySandbox.PointerOverStorage(screen)) { ClearHover(); return; }
+        if (ExpeditionMenu.PointerOverInterface()) { ClearHover(); return; }
         var world = Camera.main.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -Camera.main.transform.position.z));
         ItemComponent target = null;
         int bestOrder = int.MinValue;
