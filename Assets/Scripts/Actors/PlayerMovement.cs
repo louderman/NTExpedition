@@ -105,6 +105,15 @@ public class PlayerMovement : MonoBehaviour
 
     private float PowerupSpeed => GetComponent<BuffStateController>()?.SpeedMultiplier ?? 1f;
 
+    public void SetMoveInput(Vector2 input)
+    {
+        moveVelocity = input;
+
+        // Apply starts and stops immediately instead of waiting for the next physics tick.
+        // FixedUpdate continues to reapply the velocity so collision response stays consistent.
+        MoveBody();
+    }
+
     void MoveBody()
     {
         var settings = GameplaySettings.Player;

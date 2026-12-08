@@ -135,11 +135,11 @@ public class ActionManager : MonoBehaviour
     {
         if(context.performed)
         {
-            playerMovement.moveVelocity = context.ReadValue<Vector2>();
+            playerMovement.SetMoveInput(context.ReadValue<Vector2>());
         }
         if(context.canceled)
         {
-            playerMovement.moveVelocity = Vector2.zero;
+            playerMovement.SetMoveInput(Vector2.zero);
         }
     }
     public void OnPoint(InputAction.CallbackContext context)
