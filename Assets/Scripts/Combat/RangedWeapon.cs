@@ -36,6 +36,9 @@ public class RangedWeapon : MonoBehaviour
     public float FireCooldown => settings?.fireCooldown ?? fireCooldown;
     public float Range => range;
     public float ProjectileSpeed => settings?.projectileSpeed ?? projectileSpeed;
+    public float Knockback => settings?.knockback ?? 0f;
+    public int PelletCount => (settings as ShotgunSettings)?.projectileCount ?? ShotgunAmmo.PelletCount;
+    public float PelletSpreadDegrees => (settings as ShotgunSettings)?.projectileSpread ?? ShotgunAmmo.PelletSpreadDegrees;
     public Sprite GlowSprite => glowSprite;
     public Sprite ProjectileSprite => projectileSprite;
     public bool SupportsTwoHandedUse => supportsTwoHandedUse;

@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5a3cc38b96a5c497107746318c13abaf, type: 3}
   m_Name: Blaster
   m_EditorClassIdentifier: Assembly-CSharp::RangedWeaponSettings
-  damagePerProjectile: 5
+  damagePerProjectile: 16
   fireCooldown: 0.65
   projectileSpeed: 12
-  knockback: 0
+  knockback: 2
   projectileSpread: 12
   wieldedSpread: 1

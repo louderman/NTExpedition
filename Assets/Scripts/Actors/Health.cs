@@ -22,7 +22,7 @@ public class Health : MonoBehaviour
             maxHP = enemy.Settings.health;
         maxHP = Mathf.Max(1, maxHP);
         currentHP = maxHP;
-        if (TryGetComponent<MobMovement>(out _) && GameplaySettings.Debug?.showEnemyHealth == true)
+        if (TryGetComponent<MobMovement>(out _) && GetComponent<EnemyHealthDisplay>() == null)
             gameObject.AddComponent<EnemyHealthDisplay>();
         HealthChanged?.Invoke(currentHP, maxHP);
     }

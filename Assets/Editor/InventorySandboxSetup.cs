@@ -131,7 +131,7 @@ public static class InventorySandboxSetup
         data.FindProperty("isMeleeWeapon").boolValue = true;
         data.FindProperty("meleeDamage").floatValue = 18f;
         data.FindProperty("meleeRange").floatValue = 1.55f;
-        data.FindProperty("meleeCooldown").floatValue = .55f;
+        data.FindProperty("meleeCooldown").floatValue = 1.33f;
         data.FindProperty("meleeSwingArc").floatValue = 120f;
         data.FindProperty("meleeSwingDuration").floatValue = .24f;
         data.FindProperty("meleeKnockback").floatValue = .8f;

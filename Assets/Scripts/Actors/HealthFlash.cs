@@ -42,9 +42,11 @@ internal sealed class HealthFlash : MonoBehaviour
         visuals = new GameObject("Health flash");
         if (visuals.scene != gameObject.scene)
             SceneManager.MoveGameObjectToScene(visuals, gameObject.scene);
+        var healthDisplay = GetComponent<EnemyHealthDisplay>();
         foreach (var source in sources)
         {
             if (source == null) continue;
+            if (healthDisplay != null && healthDisplay.OwnsTransform(source.transform)) continue;
             var fill = CreateCopy(visuals.transform);
             var outline = new SpriteRenderer[OutlineOffsets.Length];
             for (int i = 0; i < outline.Length; i++)

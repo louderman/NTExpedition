@@ -14,13 +14,18 @@ public class KineticProjectile : MonoBehaviour
     // Enemy shots supply the player damage channel; ordinary weapon shots damage Health directly.
     public static void Launch(Vector2 origin, Vector2 direction, Rigidbody2D ownerBody,
         float shotDamage, float shotSpeed, float shotRange, Sprite projectileSprite,
-        IntGameEvent onPlayerDamaged = null, float knockback = 0f)
+        IntGameEvent onPlayerDamaged = null, float knockback = 0f, Color? tint = null)
     {
         var projectile = Spawn("Kinetic bolt", origin, direction, ownerBody, shotSpeed, shotRange, projectileSprite);
         if (projectile == null) return;
         projectile.damage = shotDamage;
         projectile.knockback = knockback;
         projectile.onPlayerDamaged = onPlayerDamaged;
+        if (tint.HasValue)
+        {
+            var renderer = projectile.GetComponent<SpriteRenderer>();
+            if (renderer != null) renderer.color = tint.Value;
+        }
     }
 
     internal static void LaunchHealingOrb(Vector2 origin, Vector2 direction, Rigidbody2D ownerBody,

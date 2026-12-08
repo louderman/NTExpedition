@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealerEnemySettings
   health: 40
   movementSpeed: 1.8
-  attackDamage: 0
-  attackRange: 0
-  attackCooldown: 0
+  attackDamage: 6
+  attackRange: 5.5
+  attackCooldown: 1.8
   knockbackResistance: 0
   detectionRange: 6
-  mass: 0.3
+  mass: 10
   healingAmount: 20
   healingRange: 4
   healingCooldown: 3

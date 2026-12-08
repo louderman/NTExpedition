@@ -13,10 +13,13 @@ MonoBehaviour:
   m_Name: FleshGolem
   m_EditorClassIdentifier: Assembly-CSharp::EnemySettings
   health: 300
-  movementSpeed: 0.6
+  movementSpeed: 2
   attackDamage: 10
-  attackRange: 0.8
+  attackRange: 1.15
   attackCooldown: 1
-  knockbackResistance: 0.25
-  detectionRange: 6
-  mass: 2
+  knockbackResistance: 0.78
+  detectionRange: 9
+  mass: 60
+  throwsBlockingAllies: 1
+  allyThrowImpulse: 7.5
+  allyThrowCooldown: 2.5

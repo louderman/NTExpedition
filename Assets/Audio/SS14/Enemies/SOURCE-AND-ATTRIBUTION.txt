@@ -1,0 +1,8 @@
+Enemy attack & telegraph audio clips, copied without modification from local Frontier Station 14 (`frontier-station-14`):
+
+- `alien_spitacid.ogg`: `Resources/Audio/Weapons/Xeno/alien_spitacid.ogg` (see `xeno-attributions.yml`)
+- `alien_claw_flesh1.ogg`: `Resources/Audio/Weapons/Xeno/alien_claw_flesh1.ogg` (see `xeno-attributions.yml`)
+- `snake_hiss.ogg`: `Resources/Audio/Animals/snake_hiss.ogg`
+- `slash.ogg`: `Resources/Audio/Weapons/slash.ogg`
+- `staff_healing.ogg`: `Resources/Audio/Magic/staff_healing.ogg`
+- `bite.ogg`: `Resources/Audio/Effects/bite.ogg`

@@ -22,12 +22,11 @@ public class ShotgunAmmo : MonoBehaviour
     // NFWeaponShotgunDoubleBarreled BallisticAmmoProvider capacity: 2
     public const int Capacity = 2;
 
-    // NFBasePelletShotgunSpread (Ammunition/Projectiles/shotgun.yml L102-109): count 7, spread 7.5.
-    public const int PelletCount = 7;
+    // Room-clearing double-barrel buckshot spread defaults (mirrored in Shotgun.asset).
+    public const int PelletCount = 10;
 
-    // NFWeaponShotgunDoubleBarreled GunSpreadModifier spread: 0.5 halves the 7.5 degree ammo spread
-    // (GunSpreadModifierSystem.OnGunGetAmmoSpread: args.Spread *= comp.Spread).
-    public const float PelletSpreadDegrees = 7.5f * .5f;
+    // Wide cone spread in degrees across the pellet fan (mirrored in Shotgun.asset).
+    public const float PelletSpreadDegrees = 24f;
 
     [SerializeField, Range(0, Capacity)] int shells = Capacity;
     [SerializeField] GameObject liveShellPrefab;

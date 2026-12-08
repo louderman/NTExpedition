@@ -275,6 +275,7 @@ public class InventorySandbox : MonoBehaviour
             var item = bag.GetItem(hovered.x, hovered.y);
             if (item != null)
             {
+                if (handSystem != null && handSystem.TryLoadActiveShellInto(item)) return;
                 ClearDrag();
                 dragging = item;
                 dragSource = this;
