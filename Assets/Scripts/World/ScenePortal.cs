@@ -93,33 +93,10 @@ public class ScenePortal : MonoBehaviour
         int waterNeeded = settings.requiredWater + growth;
         if (foodNeeded <= 0 && waterNeeded <= 0) return true;
 
-        InventoryContainer storage = null;
-        foreach (var crate in FindObjectsByType<StorageCrate>(FindObjectsSortMode.None))
-        {
-            bool isShipStorage = HomeShipStaging.IsAboardShip(crate.transform) ||
-                crate.GetComponentInParent<AttachableHomeShip>() != null ||
-                crate.gameObject.scene.name == HomeShipStaging.HubSceneName;
-            if (!isShipStorage) continue;
-            storage = crate.Storage;
-            if (storage != null) break;
-        }
-
-        var food = new List<ItemComponent>();
-        var water = new List<ItemComponent>();
-        var pool = Resources.Load<LootPool>("ExplorationLoot");
-        if (storage != null && pool != null)
-        {
-            foreach (var item in storage.Items())
-            {
-                foreach (var entry in pool.Entries)
-                {
-                    if (entry == null || entry.item != item.Definition) continue;
-                    if (entry.category == LootCategory.Food) food.Add(item);
-                    if (entry.category == LootCategory.Water) water.Add(item);
-                    break;
-                }
-            }
-        }
+        var foodBin = SupplyBin.Find(SupplyBin.Kind.Food);
+        var waterBin = SupplyBin.Find(SupplyBin.Kind.Water);
+        var food = foodBin == null ? new List<ItemComponent>() : foodBin.Inventory.Items();
+        var water = waterBin == null ? new List<ItemComponent>() : waterBin.Inventory.Items();
 
         if (food.Count < foodNeeded || water.Count < waterNeeded)
         {
@@ -128,8 +105,8 @@ public class ScenePortal : MonoBehaviour
             return false;
         }
 
-        ConsumeSupplies(storage, food, foodNeeded);
-        ConsumeSupplies(storage, water, waterNeeded);
+        ConsumeSupplies(foodBin.Inventory, food, foodNeeded);
+        ConsumeSupplies(waterBin.Inventory, water, waterNeeded);
         return true;
     }
 

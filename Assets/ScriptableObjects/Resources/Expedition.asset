@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c235212b491eb09d4b5bbfb72af9e91f, type: 3}
   m_Name: Expedition
   m_EditorClassIdentifier: Assembly-CSharp::ExpeditionSettings
-  requiredFood: 1
-  requiredWater: 1
+  requiredFood: 3
+  requiredWater: 3
   requirementIncreasePerLevel: 1
