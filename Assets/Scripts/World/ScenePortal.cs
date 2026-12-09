@@ -100,8 +100,6 @@ public class ScenePortal : MonoBehaviour
 
         if (food.Count < foodNeeded || water.Count < waterNeeded)
         {
-            string message = $"Ship crate needs food {food.Count}/{foodNeeded} and water {water.Count}/{waterNeeded}.";
-            FindAnyObjectByType<ExpeditionFlow>()?.ShowWorldNotice(message);
             return false;
         }
 

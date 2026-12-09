@@ -57,6 +57,8 @@ public class ExpeditionMenu : MonoBehaviour
     private TMP_Text oxygenTime;
     private TMP_Text oxygenState;
     private TMP_Text modeLabel;
+    private TMP_Text supplyFoodLabel;
+    private TMP_Text supplyWaterLabel;
 
     void OnEnable() => activeMenu = this;
     void OnDisable() { if (activeMenu == this) activeMenu = null; }
@@ -81,6 +83,7 @@ public class ExpeditionMenu : MonoBehaviour
 
     void Update()
     {
+        RefreshSupplyHud();
         if (isLoading)
             loadingIndicator.anchoredPosition = new Vector2(
                 Mathf.PingPong(Time.unscaledTime * 180f, 360f) - 180f, 0f);
@@ -200,6 +203,29 @@ public class ExpeditionMenu : MonoBehaviour
         foreach (var readout in FindObjectsByType<IntVariableText>(FindObjectsInactive.Include))
             if (readout.gameObject.scene == gameObject.scene &&
                 readout.AttachScoreToToolbar(toolbar, new Vector2(-right, -18))) break;
+        var supplyPanel = GameplayUiStyle.Block(toolbar, "Supply Requirements", GameplayUiStyle.Panel);
+        GameplayUiStyle.Frame(supplyPanel, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        GameplayUiStyle.Place(supplyPanel.rectTransform, Vector2.one, new Vector2(-right + 42, -65), new Vector2(150, 58));
+        supplyFoodLabel = GameplayUiStyle.Label(supplyPanel.transform, "Food Requirement", "Food: 0/3", GameplayUiStyle.ToolbarFontSize, TextAlignmentOptions.Left);
+        supplyWaterLabel = GameplayUiStyle.Label(supplyPanel.transform, "Water Requirement", "Water: 0/3", GameplayUiStyle.ToolbarFontSize, TextAlignmentOptions.Left);
+        GameplayUiStyle.Place((RectTransform)supplyFoodLabel.transform, new Vector2(0, 1), new Vector2(10, -4), new Vector2(194, 24));
+        GameplayUiStyle.Place((RectTransform)supplyWaterLabel.transform, new Vector2(0, 1), new Vector2(10, -28), new Vector2(194, 24));
+        RefreshSupplyHud();
+    }
+
+    void RefreshSupplyHud()
+    {
+        if (supplyFoodLabel == null || supplyWaterLabel == null) return;
+        var settings = GameplaySettings.Expedition;
+        int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
+        int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
+        int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
+        var food = SupplyBin.Find(SupplyBin.Kind.Food); var water = SupplyBin.Find(SupplyBin.Kind.Water);
+        int f = food == null ? 0 : food.Count, w = water == null ? 0 : water.Count;
+        supplyFoodLabel.text = $"Food: {f}/{foodNeed}";
+        supplyWaterLabel.text = $"Water: {w}/{waterNeed}";
+        supplyFoodLabel.color = f >= foodNeed ? GameplayUiStyle.Cyan : GameplayUiStyle.Text;
+        supplyWaterLabel.color = w >= waterNeed ? GameplayUiStyle.Cyan : GameplayUiStyle.Text;
     }
 
     void CreateOxygenHud()

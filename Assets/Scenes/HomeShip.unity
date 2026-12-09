@@ -13496,8 +13496,9 @@ GameObject:
   m_Component:
   - component: {fileID: 329595104}
   - component: {fileID: 329595103}
+  - component: {fileID: 329595105}
   m_Layer: 0
-  m_Name: WaterBin
+  m_Name: FoodBin
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13566,6 +13567,22 @@ Transform:
   - {fileID: 536786138}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &329595105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 329595102}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3a674b9fb84a4082fd9dd718ce31ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SupplyBin
+  kind: 0
+  lidRenderer: {fileID: 536786139}
+  closedLidSprite: {fileID: -3330984756735713963, guid: 0ad8c8e3e74f44be5a43a1d5f7a87741, type: 3}
+  openLidSprite: {fileID: -5680835434184144748, guid: b5922cf13431b4a7986267b384b92350, type: 3}
 --- !u!1 &330978373
 GameObject:
   m_ObjectHideFlags: 0
@@ -15457,6 +15474,7 @@ MonoBehaviour:
   musicSource: {fileID: 407628730}
   effectsSource: {fileID: 407628729}
   menu: {fileID: 900000002}
+  practiceMode: 0
   player: {fileID: 1718987722}
   runScore: {fileID: 11400000, guid: 65708fe701a41d268aef3fcf3824313e, type: 2}
   bestScore: {fileID: 11400000, guid: bbc6e4d9558b285ad8ef86d4a4b27e86, type: 2}
@@ -64390,8 +64408,9 @@ GameObject:
   m_Component:
   - component: {fileID: 1721426489}
   - component: {fileID: 1721426490}
+  - component: {fileID: 1721426491}
   m_Layer: 0
-  m_Name: FoodBin
+  m_Name: WaterBin
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -64460,6 +64479,22 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 0.92768717, y: 0.7409525}
   m_EdgeRadius: 0
+--- !u!114 &1721426491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1721426488}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3a674b9fb84a4082fd9dd718ce31ba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SupplyBin
+  kind: 1
+  lidRenderer: {fileID: 1897323168}
+  closedLidSprite: {fileID: -1357070840194789541, guid: fda69171619149d2b847debf4a6133df, type: 3}
+  openLidSprite: {fileID: -3712335803806012620, guid: d3101f2549134a119ba4839a5573ca20, type: 3}
 --- !u!1 &1723140572
 GameObject:
   m_ObjectHideFlags: 0

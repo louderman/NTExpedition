@@ -7,10 +7,19 @@ public sealed class SupplyBin : MonoBehaviour
 {
     public enum Kind { Food, Water }
     [SerializeField] Kind kind;
+    [SerializeField] SpriteRenderer lidRenderer;
+    [SerializeField] Sprite closedLidSprite;
+    [SerializeField] Sprite openLidSprite;
     InventoryContainer inventory;
     InventorySandbox panel;
     Collider2D hitbox;
     PlayerMovement player;
+    SpriteRenderer[] bodyRenderers;
+    readonly System.Collections.Generic.List<SpriteRenderer> outlineRenderers = new();
+    Material outlineMaterial;
+    bool isOpen;
+    bool hovering;
+    bool inRange;
     static LootPool pool;
     const float UseDistance = 2f;
 
@@ -35,6 +44,11 @@ public sealed class SupplyBin : MonoBehaviour
     void Configure()
     {
         hitbox = GetComponent<Collider2D>();
+        if (lidRenderer == null)
+            foreach (var renderer in GetComponentsInChildren<SpriteRenderer>(true))
+                if (renderer.transform.name == "Lid") { lidRenderer = renderer; break; }
+        if (lidRenderer != null && closedLidSprite == null) closedLidSprite = lidRenderer.sprite;
+        bodyRenderers = GetComponentsInChildren<SpriteRenderer>(true);
         inventory = GetComponent<InventoryContainer>();
         if (inventory == null) inventory = gameObject.AddComponent<InventoryContainer>();
         inventory.ConfigureCapacity(new Vector2Int(12, 8));
@@ -47,14 +61,60 @@ public sealed class SupplyBin : MonoBehaviour
     void Update()
     {
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
-        if (player == null || hitbox == null || Mouse.current == null || Camera.main == null) return;
-        bool close = Vector2.Distance(player.transform.position, hitbox.ClosestPoint(player.transform.position)) <= UseDistance;
-        if (panel.enabled && !close) panel.enabled = false;
-        if (!close || player.combatMode || player.IsSwitchingMode || Time.timeScale == 0f ||
+        if (player == null || hitbox == null) return;
+        inRange = Vector2.Distance(player.transform.position, hitbox.ClosestPoint(player.transform.position)) <= UseDistance;
+        if (panel.enabled && !inRange) SetOpen(false);
+        UpdateOutline();
+        if (!inRange || player.combatMode || player.IsSwitchingMode || Time.timeScale == 0f || Mouse.current == null || Camera.main == null ||
             !Mouse.current.leftButton.wasPressedThisFrame || ExpeditionMenu.PointerOverInterface()) return;
         Vector2 point = Camera.main.ScreenToWorldPoint(Mouse.current.position.ReadValue());
-        if (hitbox.OverlapPoint(point)) panel.enabled = !panel.enabled;
+        if (hitbox.OverlapPoint(point)) SetOpen(!isOpen);
     }
+    void SetOpen(bool open)
+    {
+        isOpen = open;
+        panel.enabled = open;
+        if (lidRenderer != null && openLidSprite != null && closedLidSprite != null)
+            lidRenderer.sprite = open ? openLidSprite : closedLidSprite;
+    }
+    void UpdateOutline()
+    {
+        if (Mouse.current == null || Camera.main == null || !hitbox.enabled || Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface())
+        { ClearOutline(); return; }
+        var p = Mouse.current.position.ReadValue();
+        Vector2 world = Camera.main.ScreenToWorldPoint(new Vector3(p.x, p.y, -Camera.main.transform.position.z));
+        hovering = hitbox.OverlapPoint(world);
+        if (!hovering) { ClearOutline(); return; }
+        if (outlineRenderers.Count == 0) BuildOutline();
+        Color color = inRange && player != null && !player.combatMode ? Color.green : Color.red;
+        foreach (var r in outlineRenderers) if (r != null) r.color = color;
+    }
+    void BuildOutline()
+    {
+        var shader = Resources.Load<Shader>("PickupOutline");
+        if (shader == null) return;
+        if (outlineMaterial == null) outlineMaterial = new Material(shader);
+        foreach (var source in bodyRenderers)
+        {
+            if (source == null || source.sprite == null || source == lidRenderer) continue;
+            float offset = 1f / source.sprite.pixelsPerUnit;
+            for (int x=-1;x<=1;x++) for (int y=-1;y<=1;y++)
+            {
+                if (x==0 && y==0) continue;
+                var go = new GameObject("Supply bin outline"); go.transform.SetParent(source.transform,false);
+                go.transform.localPosition = new Vector3(x*offset,y*offset,0);
+                var r=go.AddComponent<SpriteRenderer>(); r.sprite=source.sprite; r.sharedMaterial=outlineMaterial;
+                r.sortingLayerID=source.sortingLayerID; r.sortingOrder=source.sortingOrder-1; outlineRenderers.Add(r);
+            }
+        }
+    }
+    void ClearOutline()
+    {
+        hovering=false;
+        foreach(var r in outlineRenderers) if(r!=null) Destroy(r.gameObject);
+        outlineRenderers.Clear();
+    }
+    void OnDestroy() { ClearOutline(); if(outlineMaterial!=null) Destroy(outlineMaterial); }
     public int Count => inventory == null ? 0 : inventory.Items().Count;
     public static bool Accepts(Transform container, ItemComponent item)
     {
@@ -76,18 +136,5 @@ public sealed class SupplyBin : MonoBehaviour
         foreach (var bin in Object.FindObjectsByType<SupplyBin>(FindObjectsSortMode.None))
             if (bin.kind == kind && bin.inventory != null) return bin;
         return null;
-    }
-    void OnGUI()
-    {
-        if (kind != Kind.Food || SceneManager.GetActiveScene().name == "Main Menu") return;
-        var settings = GameplaySettings.Expedition;
-        int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
-        int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
-        int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
-        var food = Find(Kind.Food); var water = Find(Kind.Water);
-        int f = food == null ? 0 : food.Count, w = water == null ? 0 : water.Count;
-        var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleLeft, fontSize = Mathf.Clamp(Screen.height / 45, 16, 28), richText = true, padding = new RectOffset(12, 12, 8, 8) };
-        string fc = f >= foodNeed ? "#75E6A0" : "white", wc = w >= waterNeed ? "#75E6A0" : "white";
-        GUI.Box(new Rect(Screen.width - 250, 18, 228, 84), $"<color={fc}>Food: {f}/{foodNeed}{(f >= foodNeed ? "  ✓" : "")}</color>\n<color={wc}>Water: {w}/{waterNeed}{(w >= waterNeed ? "  ✓" : "")}</color>", style);
     }
 }
