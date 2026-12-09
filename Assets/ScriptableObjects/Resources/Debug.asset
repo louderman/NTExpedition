@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Debug
   m_EditorClassIdentifier: Assembly-CSharp::DebugSettings
   showEnemyHealth: 1
-  showEnemyHealthBar: 1
+  showEnemyHealthBar: 0
   playerInvincibility: 0
   unlimitedAmmunition: 0
   disableExpeditionTimer: 0
