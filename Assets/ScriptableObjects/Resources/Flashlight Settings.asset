@@ -16,4 +16,4 @@ MonoBehaviour:
   circularLightDistance: 2.33
   flashlightStrength: 0.48
   flashlightDistance: 7
-  flashlightAngleSize: 42
+  flashlightAngleSize: 80
