@@ -220,6 +220,14 @@ public class ExpeditionMenu : MonoBehaviour
         int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
         int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
         int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
+        if (RoomRunState.RoomsVisited == 0)
+        {
+            supplyFoodLabel.text = "Food: —";
+            supplyWaterLabel.text = "Water: —";
+            supplyFoodLabel.color = GameplayUiStyle.Text;
+            supplyWaterLabel.color = GameplayUiStyle.Text;
+            return;
+        }
         var food = SupplyBin.Find(SupplyBin.Kind.Food); var water = SupplyBin.Find(SupplyBin.Kind.Water);
         int f = food == null ? 0 : food.Count, w = water == null ? 0 : water.Count;
         supplyFoodLabel.text = $"Food: {f}/{foodNeed}";

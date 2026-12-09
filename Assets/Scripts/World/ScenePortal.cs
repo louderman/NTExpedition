@@ -25,6 +25,8 @@ public class ScenePortal : MonoBehaviour
     private readonly List<SpriteRenderer> outlineParts = new List<SpriteRenderer>();
     private readonly List<GameObject> outlineRoots = new List<GameObject>();
     private Material outlineMaterial;
+    private bool consoleHovered;
+    private GUIStyle consolePromptStyle;
 
     void Awake()
     {
@@ -69,10 +71,11 @@ public class ScenePortal : MonoBehaviour
     void UpdateConsoleOutline()
     {
         if (randomRoomConfig == null || enterToTravel || player == null || Mouse.current == null || Camera.main == null ||
-            Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) { ClearConsoleOutline(); return; }
+            Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) { consoleHovered = false; ClearConsoleOutline(); return; }
         Vector2 cursor = Mouse.current.position.ReadValue();
         Vector2 point = Camera.main.ScreenToWorldPoint(new Vector3(cursor.x, cursor.y, -Camera.main.transform.position.z));
-        if (!portalCollider.OverlapPoint(point)) { ClearConsoleOutline(); return; }
+        if (!portalCollider.OverlapPoint(point)) { consoleHovered = false; ClearConsoleOutline(); return; }
+        consoleHovered = true;
         float distance = Vector2.Distance(player.transform.position, portalCollider.ClosestPoint(player.transform.position));
         bool interactable = distance <= interactionDistance && !player.combatMode && !player.IsSwitchingMode;
         bool ready = SupplyBin.RequirementsMet();
@@ -109,6 +112,32 @@ public class ScenePortal : MonoBehaviour
         foreach (var root in outlineRoots) if (root != null) Destroy(root);
         outlineRoots.Clear();
         outlineParts.Clear();
+    }
+
+    void OnGUI()
+    {
+        if (!consoleHovered || Camera.main == null || portalCollider == null) return;
+        var screen = Camera.main.WorldToScreenPoint(portalCollider.bounds.center);
+        if (screen.z <= 0f) return;
+        bool withinRange = player != null && Vector2.Distance(player.transform.position, portalCollider.ClosestPoint(player.transform.position)) <= interactionDistance;
+        string prompt = player != null && (player.combatMode || player.IsSwitchingMode) ? "Cannot launch during combat" :
+            (!withinRange ? "Move closer to launch" : "Click to launch");
+        if (withinRange && player != null && !player.combatMode && !player.IsSwitchingMode &&
+            RoomRunState.RoomsVisited > 0 && !SupplyBin.RequirementsMet())
+        {
+            var settings = GameplaySettings.Expedition;
+            int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
+            int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
+            int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
+            var food = SupplyBin.Find(SupplyBin.Kind.Food); var water = SupplyBin.Find(SupplyBin.Kind.Water);
+            int foodHave = food == null ? 0 : food.Count, waterHave = water == null ? 0 : water.Count;
+            prompt = $"Need Food {foodHave}/{foodNeed}  |  Water {waterHave}/{waterNeed}";
+        }
+        if (consolePromptStyle == null)
+            consolePromptStyle = new GUIStyle(GUI.skin.box) { fontSize = 24, alignment = TextAnchor.MiddleCenter, wordWrap = true, padding = new RectOffset(14, 14, 8, 8) };
+        float width = Mathf.Clamp(consolePromptStyle.CalcSize(new GUIContent(prompt)).x + 28f, 220f, 560f);
+        float height = Mathf.Max(42f, consolePromptStyle.CalcHeight(new GUIContent(prompt), width));
+        GUI.Box(new Rect(screen.x - width * .5f, Screen.height - screen.y - height - 18f, width, height), prompt, consolePromptStyle);
     }
 
     void OnTriggerEnter2D(Collider2D other)
