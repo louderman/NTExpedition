@@ -137,4 +137,12 @@ public sealed class SupplyBin : MonoBehaviour
             if (bin.kind == kind && bin.inventory != null) return bin;
         return null;
     }
+    public static bool RequirementsMet()
+    {
+        var settings = GameplaySettings.Expedition;
+        if (settings == null || RoomRunState.RoomsVisited == 0) return true;
+        int growth = settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
+        var food = Find(Kind.Food); var water = Find(Kind.Water);
+        return food != null && water != null && food.Count >= settings.requiredFood + growth && water.Count >= settings.requiredWater + growth;
+    }
 }

@@ -21,6 +21,10 @@ public class ScenePortal : MonoBehaviour
     [SerializeField] private float interactionDistance = 2f;
     private Collider2D portalCollider;
     private bool travelling;
+    private GameObject consoleOutline;
+    private readonly List<SpriteRenderer> outlineParts = new List<SpriteRenderer>();
+    private readonly List<GameObject> outlineRoots = new List<GameObject>();
+    private Material outlineMaterial;
 
     void Awake()
     {
@@ -34,6 +38,8 @@ public class ScenePortal : MonoBehaviour
     void OnDestroy()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;
+        ClearConsoleOutline();
+        if (outlineMaterial != null) Destroy(outlineMaterial);
     }
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -47,6 +53,8 @@ public class ScenePortal : MonoBehaviour
         // reference is the player of the unloaded scene, so re-resolve it before the null guard below.
         if (player == null) player = FindFirstObjectByType<PlayerMovement>();
 
+        UpdateConsoleOutline();
+
         if (enterToTravel || travelling || player == null || player.combatMode || Time.timeScale == 0f) return;
         if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
         if (ExpeditionMenu.PointerOverInterface()) return;
@@ -56,6 +64,51 @@ public class ScenePortal : MonoBehaviour
         if (portalCollider.OverlapPoint(point) &&
             Vector2.Distance(player.transform.position, transform.position) <= interactionDistance)
             Travel();
+    }
+
+    void UpdateConsoleOutline()
+    {
+        if (randomRoomConfig == null || enterToTravel || player == null || Mouse.current == null || Camera.main == null ||
+            Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface()) { ClearConsoleOutline(); return; }
+        Vector2 cursor = Mouse.current.position.ReadValue();
+        Vector2 point = Camera.main.ScreenToWorldPoint(new Vector3(cursor.x, cursor.y, -Camera.main.transform.position.z));
+        if (!portalCollider.OverlapPoint(point)) { ClearConsoleOutline(); return; }
+        float distance = Vector2.Distance(player.transform.position, portalCollider.ClosestPoint(player.transform.position));
+        bool interactable = distance <= interactionDistance && !player.combatMode && !player.IsSwitchingMode;
+        bool ready = SupplyBin.RequirementsMet();
+        var renderers = GetComponentsInChildren<SpriteRenderer>(true);
+        if (outlineParts.Count == 0) BuildConsoleOutline(renderers);
+        Color color = interactable && ready ? Color.green : Color.red;
+        foreach (var r in outlineParts) if (r != null) r.color = color;
+    }
+
+    void BuildConsoleOutline(SpriteRenderer[] renderers)
+    {
+        var shader = Resources.Load<Shader>("PickupOutline");
+        if (shader == null) return;
+        if (outlineMaterial == null) outlineMaterial = new Material(shader);
+        foreach (var source in renderers)
+        {
+            if (source == null || source.sprite == null) continue;
+            var root = new GameObject("Console outline"); root.transform.SetParent(source.transform, false);
+            outlineRoots.Add(root);
+            float pixel = 1f / source.sprite.pixelsPerUnit;
+            for (int x=-1;x<=1;x++) for (int y=-1;y<=1;y++)
+            {
+                if (x==0 && y==0) continue;
+                var go = new GameObject("outline"); go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = new Vector3(x*pixel,y*pixel,0);
+                var r=go.AddComponent<SpriteRenderer>(); r.sprite=source.sprite; r.sharedMaterial=outlineMaterial;
+                r.sortingLayerID=source.sortingLayerID; r.sortingOrder=source.sortingOrder-1; outlineParts.Add(r);
+            }
+        }
+    }
+
+    void ClearConsoleOutline()
+    {
+        foreach (var root in outlineRoots) if (root != null) Destroy(root);
+        outlineRoots.Clear();
+        outlineParts.Clear();
     }
 
     void OnTriggerEnter2D(Collider2D other)
