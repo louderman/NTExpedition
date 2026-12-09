@@ -319,7 +319,9 @@ public class InventorySandbox : MonoBehaviour
         };
         var counter = new GUIStyle(heading) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(13 * Scale) };
         Rect header = new Rect(grid.x, panel.y + 1, grid.width, Header - 2);
-        GUI.Label(header, storageWindow ? "Chest" : "Backpack", heading);
+        var supplyBin = GetComponent<SupplyBin>();
+        string panelTitle = supplyBin != null ? supplyBin.Category.ToString() : storageWindow ? "Chest" : "Backpack";
+        GUI.Label(header, panelTitle, heading);
         int used = 0;
         for (int y = 0; y < dimensions.y; y++) for (int x = 0; x < dimensions.x; x++)
         {
