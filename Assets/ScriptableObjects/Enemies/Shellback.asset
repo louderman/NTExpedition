@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Shellback
   m_EditorClassIdentifier: Assembly-CSharp::LungerEnemySettings
   health: 80
-  movementSpeed: 1.4
-  attackDamage: 15
-  attackRange: 1.65
-  attackCooldown: 0.7
-  knockbackResistance: 0
-  detectionRange: 6
-  mass: 0.3
-  chargeSpeed: 6
-  chargeDistance: 1.56
-  chargeWindupTime: 0.55
+  movementSpeed: 2.8
+  attackDamage: 18
+  attackRange: 4
+  attackCooldown: 0.85
+  knockbackResistance: 0.35
+  detectionRange: 8
+  mass: 18
+  chargeSpeed: 11.5
+  chargeDistance: 4.6
+  chargeWindupTime: 0.5

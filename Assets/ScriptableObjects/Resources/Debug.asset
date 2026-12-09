@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 22876a3f34bdecf497d60e5a8c6691fa, type: 3}
   m_Name: Debug
   m_EditorClassIdentifier: Assembly-CSharp::DebugSettings
-  showEnemyHealth: 0
+  showEnemyHealth: 1
+  showEnemyHealthBar: 0
   playerInvincibility: 0
   unlimitedAmmunition: 0
   disableExpeditionTimer: 0

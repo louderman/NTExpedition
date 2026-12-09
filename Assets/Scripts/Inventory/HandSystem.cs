@@ -304,6 +304,32 @@ public class HandSystem : MonoBehaviour
         SetHeldItem(hand, item);
         return true;
     }
+    public bool CanLoadActiveShellInto(ItemComponent targetGun, bool requireInRange = false)
+    {
+        if (Time.timeScale == 0f || (movement != null && movement.IsSwitchingMode) || targetGun == null)
+            return false;
+        if (targetGun.GetComponent<ShotgunAmmo>() == null) return false;
+        var shellItem = HeldItem(CurrentHandSlot);
+        if (shellItem == null || shellItem.GetComponent<ShotgunShell>() == null) return false;
+        return !requireInRange || IsInRange(targetGun);
+    }
+
+    public bool CanLoadActiveShellIntoHoveredWorldShotgun =>
+        HoverInRange && hovered != null && hovered.GetComponent<ShotgunAmmo>() != null &&
+        HeldItem(CurrentHandSlot)?.GetComponent<ShotgunShell>() != null;
+
+    public bool TryLoadActiveShellInto(ItemComponent targetGun, bool requireInRange = false)
+    {
+        if (!CanLoadActiveShellInto(targetGun, requireInRange)) return false;
+        var gun = targetGun.GetComponent<ShotgunAmmo>();
+        var shellItem = HeldItem(CurrentHandSlot);
+        var shell = shellItem.GetComponent<ShotgunShell>();
+        if (!gun.TryInsert(shell, transform.position)) return true; // full or spent: consume click without swap/store
+        SetHeldItem(CurrentHandSlot, null);
+        Destroy(shellItem.gameObject);
+        ClearWieldIfNotActive(gun);
+        return true;
+    }
 
     // Reload (R) / unload (G) for a chamber-fed gun. Upstream: InteractUsingEvent inserts a whitelisted
     // cartridge (refused at BallisticAmmoProvider capacity), and the "Cycle" verb ejects a live round.
@@ -423,15 +449,24 @@ public class HandSystem : MonoBehaviour
         Vector2 screen = mouse.position.ReadValue();
         if (ExpeditionMenu.PointerOverInterface()) { ClearHover(); return; }
         var world = Camera.main.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -Camera.main.transform.position.z));
+        bool holdingShell = HeldItem(CurrentHandSlot)?.GetComponent<ShotgunShell>() != null;
         ItemComponent target = null;
         int bestOrder = int.MinValue;
+        bool targetIsLoadableGun = false;
         foreach (var item in FindObjectsByType<ItemComponent>(FindObjectsSortMode.None))
         {
             var collider = item.GetComponent<Collider2D>();
             if (collider == null || !collider.enabled || item.Container != null || item.Definition == null || !collider.OverlapPoint(world)) continue;
             var renderer = item.GetComponent<SpriteRenderer>();
             int order = renderer == null ? 0 : renderer.sortingOrder;
-            if (target == null || order > bestOrder) { target = item; bestOrder = order; }
+            bool isLoadableGun = holdingShell && item.GetComponent<ShotgunAmmo>() != null;
+            if (target == null || (isLoadableGun && !targetIsLoadableGun) ||
+                (isLoadableGun == targetIsLoadableGun && order > bestOrder))
+            {
+                target = item;
+                bestOrder = order;
+                targetIsLoadableGun = isLoadableGun;
+            }
         }
         SetHover(target);
         // Ctrl+left-click belongs to the drag system (SS14-style pulling), so a modifier click must not also
@@ -440,7 +475,11 @@ public class HandSystem : MonoBehaviour
         // IsDragHandReserved gate, while the free hand can still pick things up with a plain click.
         bool dragging = dragSystem != null && dragSystem.IsDragging && dragSystem.DraggedItem != null;
         bool modifierHeld = Keyboard.current != null && (Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed);
-        if (mouse.leftButton.wasPressedThisFrame && target != null && !dragging && !modifierHeld) TryPickup(target);
+        if (mouse.leftButton.wasPressedThisFrame && target != null && !dragging && !modifierHeld)
+        {
+            if (!TryLoadActiveShellInto(target, requireInRange: true))
+                TryPickup(target);
+        }
     }
     void SetHover(ItemComponent item)
     {

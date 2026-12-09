@@ -19,6 +19,6 @@ MonoBehaviour:
   attackCooldown: 1.5
   knockbackResistance: 0
   detectionRange: 6
-  mass: 0.3
+  mass: 12
   projectileSpeed: 8
   reloadTime: 1.2

@@ -10,11 +10,17 @@ public class MobShellback : MonoBehaviour
     [SerializeField, Min(0.05f)] private float recoveryDuration = 0.7f;
     [SerializeField, Min(1)] private int damage = 15;
     [SerializeField] private IntGameEvent onPlayerDamaged;
+    [Header("Audio & Telegraph")]
+    [SerializeField] private AudioClip chargeWarningClip;
+    [SerializeField] private AudioClip chargeLaunchClip;
+    [SerializeField] private AudioClip impactClip;
+    [SerializeField] private AudioClip armorBlockClip;
 
     private enum Phase { Chase, Windup, Lunge, Recovery }
     private Phase phase;
     private float phaseEndsAt;
     private float flashEndsAt;
+    private float lungeDistance = 4.6f;
     private bool hitPlayer;
     private Vector2 lungeDirection;
     private MobMovement movement;
@@ -22,6 +28,19 @@ public class MobShellback : MonoBehaviour
     private Rigidbody2D body;
     private SpriteRenderer mobRenderer;
     private Color restingColor;
+    private Vector3 restingScale = Vector3.one;
+    private GameObject chargeIndicator;
+    private SpriteRenderer indicatorLineRenderer;
+    private SpriteRenderer indicatorTipRenderer;
+    private static Sprite unitSquareSprite;
+
+    public bool IsWindingUp => phase == Phase.Windup;
+    public bool IsLunging => phase == Phase.Lunge;
+    public bool ChargeIndicatorVisible => chargeIndicator != null && chargeIndicator.activeInHierarchy;
+    public int WarningSoundsPlayed { get; private set; }
+    public int LaunchSoundsPlayed { get; private set; }
+    public int ImpactSoundsPlayed { get; private set; }
+    public int ArmorBlockSoundsPlayed { get; private set; }
 
     void Awake()
     {
@@ -31,14 +50,20 @@ public class MobShellback : MonoBehaviour
             lungeRange = settings.attackRange;
             windupDuration = settings.chargeWindupTime;
             lungeSpeed = Mathf.Max(0.1f, settings.chargeSpeed);
-            lungeDuration = settings.chargeDistance / lungeSpeed;
+            lungeDistance = Mathf.Max(0.2f, settings.chargeDistance);
+            lungeDuration = lungeDistance / lungeSpeed;
             recoveryDuration = settings.attackCooldown;
             damage = settings.attackDamage;
+        }
+        else
+        {
+            lungeDistance = Mathf.Max(0.2f, lungeSpeed * lungeDuration);
         }
         health = GetComponent<Health>();
         body = GetComponent<Rigidbody2D>();
         mobRenderer = GetComponentInChildren<SpriteRenderer>();
         restingColor = mobRenderer.color;
+        restingScale = mobRenderer.transform.localScale;
     }
 
     void OnEnable()
@@ -52,7 +77,11 @@ public class MobShellback : MonoBehaviour
         movement.Interrupted -= CancelAttack;
         health.Died -= StopAttacking;
         CancelAttack();
-        mobRenderer.color = restingColor;
+        if (mobRenderer != null)
+        {
+            mobRenderer.color = restingColor;
+            mobRenderer.transform.localScale = restingScale;
+        }
     }
 
     internal bool BlocksProjectile(Vector2 travelDirection)
@@ -64,6 +93,11 @@ public class MobShellback : MonoBehaviour
 
         mobRenderer.color = new Color(1f, 0.75f, 0.4f, restingColor.a);
         flashEndsAt = Time.time + 0.12f;
+        if (armorBlockClip != null)
+        {
+            FiringSoundEffect.Play(armorBlockClip, body.position);
+            ArmorBlockSoundsPlayed++;
+        }
         return true;
     }
 
@@ -95,17 +129,33 @@ public class MobShellback : MonoBehaviour
                 movement.AttackVelocity = Vector2.zero;
                 hitPlayer = false;
                 EnterPhase(Phase.Windup, windupDuration);
+                ShowChargeIndicator(lungeDirection);
+                if (chargeWarningClip != null)
+                {
+                    FiringSoundEffect.Play(chargeWarningClip, body.position);
+                    WarningSoundsPlayed++;
+                }
             }
             return;
         }
+
+        if (phase == Phase.Windup)
+            UpdateWindupTelegraph();
 
         if (Time.time < phaseEndsAt) return;
         switch (phase)
         {
             case Phase.Windup:
+                HideChargeIndicator();
+                RestoreVisuals();
                 movement.SetWindup(false);
                 movement.AttackVelocity = lungeDirection * lungeSpeed;
                 EnterPhase(Phase.Lunge, lungeDuration);
+                if (chargeLaunchClip != null)
+                {
+                    FiringSoundEffect.Play(chargeLaunchClip, body.position);
+                    LaunchSoundsPlayed++;
+                }
                 break;
             case Phase.Lunge:
                 movement.AttackVelocity = Vector2.zero;
@@ -115,6 +165,91 @@ public class MobShellback : MonoBehaviour
                 CancelAttack();
                 break;
         }
+    }
+
+    void UpdateWindupTelegraph()
+    {
+        float remaining = Mathf.Max(0f, phaseEndsAt - Time.time);
+        float progress = 1f - Mathf.Clamp01(remaining / Mathf.Max(0.01f, windupDuration));
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 24f);
+        if (mobRenderer != null)
+        {
+            mobRenderer.color = Color.Lerp(restingColor, new Color(1f, 0.3f, 0.15f, restingColor.a),
+                Mathf.Lerp(0.45f, 1f, progress * 0.7f + pulse * 0.3f));
+            float sx = restingScale.x * Mathf.Lerp(1f, 1.14f, progress);
+            float sy = restingScale.y * Mathf.Lerp(1f, 0.86f, progress);
+            mobRenderer.transform.localScale = new Vector3(sx, sy, restingScale.z);
+        }
+        if (indicatorLineRenderer != null)
+        {
+            float alpha = Mathf.Lerp(0.28f, 0.62f, pulse);
+            indicatorLineRenderer.color = new Color(1f, 0.25f, 0.12f, alpha);
+        }
+        if (indicatorTipRenderer != null)
+        {
+            float alpha = Mathf.Lerp(0.45f, 0.85f, pulse);
+            indicatorTipRenderer.color = new Color(1f, 0.5f, 0.15f, alpha);
+        }
+    }
+
+    void ShowChargeIndicator(Vector2 direction)
+    {
+        if (chargeIndicator == null)
+        {
+            chargeIndicator = new GameObject("ShellbackChargeIndicator");
+            chargeIndicator.transform.SetParent(transform, false);
+
+            var lineObj = new GameObject("Lane");
+            lineObj.transform.SetParent(chargeIndicator.transform, false);
+            indicatorLineRenderer = lineObj.AddComponent<SpriteRenderer>();
+            indicatorLineRenderer.sprite = GetUnitSquareSprite();
+            indicatorLineRenderer.sortingOrder = 1;
+
+            var tipObj = new GameObject("Tip");
+            tipObj.transform.SetParent(chargeIndicator.transform, false);
+            indicatorTipRenderer = tipObj.AddComponent<SpriteRenderer>();
+            indicatorTipRenderer.sprite = GetUnitSquareSprite();
+            indicatorTipRenderer.sortingOrder = 2;
+        }
+
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+        chargeIndicator.transform.localPosition = Vector3.zero;
+        chargeIndicator.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+
+        float length = Mathf.Clamp(lungeDistance, 0.6f, 6f);
+        indicatorLineRenderer.transform.localPosition = new Vector3(length * 0.5f, 0f, 0f);
+        indicatorLineRenderer.transform.localRotation = Quaternion.identity;
+        indicatorLineRenderer.transform.localScale = new Vector3(length, 0.26f, 1f);
+
+        indicatorTipRenderer.transform.localPosition = new Vector3(length, 0f, 0f);
+        indicatorTipRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        indicatorTipRenderer.transform.localScale = new Vector3(0.32f, 0.32f, 1f);
+
+        chargeIndicator.SetActive(true);
+        UpdateWindupTelegraph();
+    }
+
+    void HideChargeIndicator()
+    {
+        if (chargeIndicator != null) chargeIndicator.SetActive(false);
+    }
+
+    void RestoreVisuals()
+    {
+        if (mobRenderer == null) return;
+        if (flashEndsAt <= 0f) mobRenderer.color = restingColor;
+        mobRenderer.transform.localScale = restingScale;
+    }
+
+    static Sprite GetUnitSquareSprite()
+    {
+        if (unitSquareSprite != null) return unitSquareSprite;
+        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        var white = new Color32(255, 255, 255, 255);
+        tex.SetPixels32(new[] { white, white, white, white });
+        tex.Apply();
+        unitSquareSprite = Sprite.Create(tex, new Rect(0, 0, 2, 2), new Vector2(0.5f, 0.5f), 2f);
+        return unitSquareSprite;
     }
 
     void OnCollisionEnter2D(Collision2D collision) => TryStrike(collision);
@@ -128,6 +263,11 @@ public class MobShellback : MonoBehaviour
 
         hitPlayer = true;
         onPlayerDamaged?.Raise(damage);
+        if (impactClip != null)
+        {
+            FiringSoundEffect.Play(impactClip, body.position);
+            ImpactSoundsPlayed++;
+        }
     }
 
     void EnterPhase(Phase nextPhase, float duration)
@@ -141,7 +281,13 @@ public class MobShellback : MonoBehaviour
         phase = Phase.Chase;
         movement.AttackVelocity = null;
         movement.SetWindup(false);
+        HideChargeIndicator();
+        RestoreVisuals();
     }
 
-    void StopAttacking() => enabled = false;
+    void StopAttacking()
+    {
+        CancelAttack();
+        enabled = false;
+    }
 }

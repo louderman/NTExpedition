@@ -14,8 +14,27 @@ public class HealthUi : MonoBehaviour
     static readonly Color Hurt = new Color(0.96f, 0.66f, 0.16f, 1f);     // project accent orange
     static readonly Color Critical = new Color(0.86f, 0.26f, 0.22f, 1f);
 
+    RectTransform healthHudRect;
+    Vector2 authoredHealthHudPos;
+    float pendingShiftRight;
     TMP_Text valueLabel;
     Image meter;
+
+    public RectTransform SliderRect => healthHudRect != null
+        ? healthHudRect
+        : (slider != null ? slider.GetComponent<RectTransform>() : null);
+
+    public void ShiftRight(float pixels)
+    {
+        pendingShiftRight = pixels;
+        ApplyShiftRight();
+    }
+
+    void ApplyShiftRight()
+    {
+        if (healthHudRect == null) return;
+        healthHudRect.anchoredPosition = authoredHealthHudPos + new Vector2(pendingShiftRight, 0f);
+    }
 
     void Start()
     {
@@ -23,6 +42,9 @@ public class HealthUi : MonoBehaviour
         var panel = GameplayUiStyle.Block(slider.transform.parent, "Health HUD", GameplayUiStyle.Panel);
         GameplayUiStyle.Frame(panel, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
         GameplayUiStyle.Place(panel.rectTransform, Vector2.zero, new Vector2(12, 14), new Vector2(185, 40));
+        healthHudRect = panel.rectTransform;
+        authoredHealthHudPos = healthHudRect.anchoredPosition;
+        ApplyShiftRight();
         var title = GameplayUiStyle.Label(panel.transform, "Health label", "+  HEALTH", 13, TextAlignmentOptions.MidlineLeft);
         GameplayUiStyle.Place(title.rectTransform, new Vector2(0, 1), new Vector2(9, -2), new Vector2(88, 22));
         valueLabel = GameplayUiStyle.Label(panel.transform, "Health value", "", 13, TextAlignmentOptions.MidlineRight);

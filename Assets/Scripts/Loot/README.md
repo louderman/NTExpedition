@@ -41,10 +41,8 @@ per roll the practical rate per map visit is: DebugArena ≈ 4% of visits, Large
 ≈ 5% (≈ 0.08-0.13 shells per visit). To retune, change `weight` on the shell entry in
 `ExplorationLoot.asset` — nothing else reads it, and `0` disables shells in loot entirely without touching code.
 
-The bat and the shotgun are already obtainable through the same pool, so there is no second placement path for
-them: the bat is also a HomeShip starter item (`BaseballBatSpawner`) and the shotgun has its own authored pickup
-with two spare shells (`DoubleBarrelShotgunSpawner`). The pool is what makes them findable **on expedition maps**
-as well; it does not duplicate the HomeShip placements.
+HomeShip starts without weapons. The loot pool supplies the bat, accelerator and shotgun on expeditions.
+The editor's DebugRoom scene places all three on the test ship for combat and pickup testing.
 
 ## Edit an existing map
 

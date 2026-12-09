@@ -90,7 +90,7 @@ public class ActionManager : MonoBehaviour
     // crate itself lets it go. The action fires once per press, so a held button never re-toggles.
     public void OnDragGrab(InputAction.CallbackContext context)
     {
-        if (!context.performed || ActionsBlocked || dragSystem == null) return;
+        if (!context.performed || ActionsBlocked || dragSystem == null || ExpeditionMenu.PointerOverInterface()) return;
         if (dragSystem.IsDragging) { dragSystem.HandleGrabPressWhileDragging(crosshairPosition); return; }
         dragSystem.TryGrab(crosshairPosition);
     }
@@ -140,11 +140,11 @@ public class ActionManager : MonoBehaviour
     {
         if(context.performed)
         {
-            playerMovement.moveVelocity = context.ReadValue<Vector2>();
+            playerMovement.SetMoveInput(context.ReadValue<Vector2>());
         }
         if(context.canceled)
         {
-            playerMovement.moveVelocity = Vector2.zero;
+            playerMovement.SetMoveInput(Vector2.zero);
         }
     }
     public void OnPoint(InputAction.CallbackContext context)
@@ -154,22 +154,26 @@ public class ActionManager : MonoBehaviour
 
     public void OnToggleCombat(InputAction.CallbackContext context)
     {
-        if (ActionsBlocked) return;
-        if(context.performed)
+        if (context.performed) ToggleCombatMode();
+    }
+
+    /// <summary>One state-changing path shared by key 1 and the HUD control.</summary>
+    public void ToggleCombatMode()
+    {
+        if (ActionsBlocked || playerMovement == null || ExpeditionMenu.IsModalOpen) return;
+        if (playerMovement.combatMode)
         {
-            if(playerMovement.combatMode)
-            {
-                weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge); // misleading af method name, this just cancels any charging that was done while in combat.
-            }
-            // Combat mode is a hands-busy state: an item being dragged is let go rather than following the
-            // player through a fight (HandSystem refuses pickups in combat mode for the same reason).
-            if (dragSystem != null) dragSystem.Drop();
-            playerMovement.ToggleCombat();
+            weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge); // misleading af method name, this just cancels any charging that was done while in combat.
         }
+        // Combat mode is a hands-busy state: an item being dragged is let go rather than following the
+        // player through a fight (HandSystem refuses pickups in combat mode for the same reason).
+        if (dragSystem != null) dragSystem.Drop();
+        playerMovement.ToggleCombat();
     }
     public void OnPrimaryAttack(InputAction.CallbackContext context)
     {
-        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface())
+        if (ActionsBlocked || ExpeditionMenu.PointerOverInterface() ||
+            (handSystem != null && handSystem.CanLoadActiveShellIntoHoveredWorldShotgun))
         {
             weaponController.Attack(WeaponController.AttackType.PrimaryAttack, WeaponController.AttackPower.CancelCharge);
             return;

@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Player
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSettings
   health: 100
-  movementSpeed: 5
+  movementSpeed: 4.25
   modeSwitchCooldown: 1.5

@@ -137,6 +137,7 @@ public class TwoHandWieldTest : MonoBehaviour
         Check(hands.TryPickup(shotgun), "the shotgun picks up into the active hand");
         yield return PressKey(Key.Digit1);
         Check(movement.combatMode, "combat mode is on for the trigger checks");
+        yield return WaitForModeSwitch(movement);
 
         Vector2 player = hands.transform.position;
         Vector2 aim;
@@ -243,9 +244,9 @@ public class TwoHandWieldTest : MonoBehaviour
         Check(ammo.Shells == fireShells - 1, "a two-handed shot spends one shell");
         Check(ranged.RefusalCount == pendingRefusals, "a two-handed shot is not refused");
         yield return new WaitForSecondsRealtime(.25f);
-        float dealt = 100f - target.GetComponent<Health>().CurrentHP;
-        Check(Mathf.Abs(dealt - 35f) < .5f,
-            "the shot keeps the verified pellet arithmetic: 7 pellets x 5 = 35 dealt (" +
+        float dealt = 200f - target.GetComponent<Health>().CurrentHP;
+        Check(Mathf.Abs(dealt - 160f) < .5f,
+            "the shot keeps the balanced pellet arithmetic: 10 pellets x 16 = 160 dealt (" +
             dealt.ToString("0.00") + ")");
         yield return Capture("twohand-02-fired-wielded.png", .05f);
 
@@ -285,6 +286,7 @@ public class TwoHandWieldTest : MonoBehaviour
             "the baseball bat definition is authored as a two-handed item");
         yield return PressKey(Key.Digit1);
         Check(!movement.combatMode, "combat mode is off so the bat can be picked up");
+        yield return WaitForModeSwitch(movement);
         // Put the shotgun away first: it occupies the hand the bat needs.
         var droppedHand = HandHolding(shotgun);
         if (droppedHand.HasValue)
@@ -457,10 +459,20 @@ public class TwoHandWieldTest : MonoBehaviour
         var box = target.AddComponent<BoxCollider2D>();
         box.size = new Vector2(.45f, .45f);
         var health = target.AddComponent<Health>();
-        JsonUtility.FromJsonOverwrite("{\"maxHP\":100}", health);
+        JsonUtility.FromJsonOverwrite("{\"maxHP\":200}", health);
         target.SetActive(true);
         Physics2D.SyncTransforms();
         return target;
+    }
+
+    IEnumerator WaitForModeSwitch(PlayerMovement movement)
+    {
+        float waited = 0f;
+        while (movement.IsSwitchingMode && waited < 3f)
+        {
+            yield return null;
+            waited += Time.unscaledDeltaTime;
+        }
     }
 
     IEnumerator PressKey(Key key)

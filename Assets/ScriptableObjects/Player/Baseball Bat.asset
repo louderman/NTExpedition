@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Baseball Bat
   m_EditorClassIdentifier: Assembly-CSharp::BatSettings
   damage: 18
-  attackCooldown: 0.55
-  attackRange: 1.5
+  attackCooldown: 1.33
+  attackRange: 2.2
   knockback: 0.8
   stunDuration: 0.12
   chargedDamageMultiplier: 2
   chargeTime: 1
-  twoHandedDamageMultiplier: 1.2777777777777777
+  twoHandedDamageMultiplier: 1.5
+  shoveRange: 0.75
+  shoveKnockback: 4.5
+  shoveCooldown: 1.6
+  shoveStunDuration: 0

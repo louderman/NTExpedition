@@ -11,6 +11,9 @@ public class ProtoKineticAcceleratorSpawner : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--pka-self-test") < 0 &&
+            !RunningLegacySelfTest()) return;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Spawn(SceneManager.GetActiveScene());
     }
@@ -19,7 +22,6 @@ public class ProtoKineticAcceleratorSpawner : MonoBehaviour
 
     static void Spawn(Scene scene)
     {
-        // A loadout arriving through a portal hop already carries the accelerator: never hand out a second one.
         if (scene.name != "HomeShip" || GameObject.Find("ProtoKineticAccelerator") != null || PlayerLoadoutCarry.PendingCarry) return;
         var hands = UnityEngine.Object.FindFirstObjectByType<HandSystem>();
         var prefab = Resources.Load<GameObject>("WorldItems/ProtoKineticAccelerator");
@@ -89,10 +91,11 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
             "starter PKA uses the existing item and active-hand architecture");
         Check(hands.HeldItem(hands.CurrentHandSlot) == pka && !pka.gameObject.activeSelf,
             "starter PKA begins in the active left hand");
-        Check(ranged != null && Approximately(ranged.Damage, 5f) && Approximately(ranged.FireCooldown, .65f)
+        Check(ranged != null && Approximately(ranged.Damage, 16f) && Approximately(ranged.FireCooldown, .65f)
             && Approximately(ranged.Range, 8f) && Approximately(ranged.ProjectileSpeed, 12f)
+            && Approximately(ranged.Knockback, 2f)
             && ranged.SupportsTwoHandedUse && ranged.OneHandedSpreadDegrees > ranged.WieldedSpreadDegrees,
-            "PKA exposes ranged tuning and improved two-handed accuracy");
+            "PKA exposes balanced ranged tuning (16 dmg, 2 knockback) and improved two-handed accuracy");
         Check(ranged != null
             && HasAllHeldSprites(ranged, false, HandSystem.HandSlot.Left)
             && HasAllHeldSprites(ranged, false, HandSystem.HandSlot.Right)
@@ -146,6 +149,7 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
 
         yield return PressKey(Key.Digit1);
         Check(movement.combatMode, "combat mode toggles through PlayerInput");
+        yield return WaitForModeSwitch(movement);
         yield return TapSecondary();
         Check(hands.IsTwoHandWielded(pka) && hands.IsHandReserved(HandSystem.HandSlot.Right),
             "secondary attack wields the PKA and reserves the empty offhand");
@@ -163,7 +167,7 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
         // non-trigger tile block (LockerSalvageSpecialist / WallReinforced) starts. Keep the
         // probe well inside the open run between the muzzle (x 3.49) and that wall: offset 1.5
         // puts the 0.45-wide target at x 2.64, 0.625 u in front of the bolt's spawn point.
-        var target = MakeTarget("PKA damage target", player + Vector2.left * 1.5f, 50);
+        var target = MakeTarget("PKA damage target", player + Vector2.left * 1.5f, 100);
         Vector2 expectedDirection = ((Vector2)target.transform.position - (Vector2)hands.transform.position).normalized;
         yield return PointAt(target.transform.position);
         yield return TapPrimary();
@@ -219,8 +223,8 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
             + ", peak=" + (pcmProbe != null ? pcmProbe.peak.ToString("F4") : "n/a")
             + ", rms=" + (pcmProbe != null ? pcmProbe.rms.ToString("F4") : "n/a")
             + ", deviceRate=" + (pcmProbe != null ? pcmProbe.sampleRate : 0) + ")");
-        Check(Approximately(target.GetComponent<Health>().CurrentHP, 45f),
-            "one real Health target takes exactly 5 low damage");
+        Check(Approximately(target.GetComponent<Health>().CurrentHP, 84f),
+            "one real Health target takes exactly 16 blaster damage");
 
         for (int i = 0; i < 4; i++)
         {
@@ -228,26 +232,42 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
             yield return TapPrimary();
             yield return new WaitForSecondsRealtime(.35f);
         }
-        Check(ranged.ShotsFired == 5 && Approximately(target.GetComponent<Health>().CurrentHP, 25f)
+        Check(ranged.ShotsFired == 5 && Approximately(target.GetComponent<Health>().CurrentHP, 20f)
             && GameObject.Find("Kinetic bolt") == null,
             "five repeated shots fire without ammo, magazine or reload state");
+        Destroy(target);
+        yield return null;
+        Physics2D.SyncTransforms();
+
+        // Knockback check: a dynamic MobMovement target hit by the blaster receives observable knockback.
+        var kbTarget = MakeDynamicMobTarget("PKA knockback target", player + Vector2.left * 1.5f, 100);
+        yield return new WaitForSecondsRealtime(.7f);
+        yield return PointAt(kbTarget.transform.position);
+        yield return TapPrimary();
+        yield return new WaitForSecondsRealtime(.08f);
+        float kbVel = kbTarget.GetComponent<Rigidbody2D>().linearVelocity.magnitude;
+        Check(kbVel > .25f && Approximately(kbTarget.GetComponent<Health>().CurrentHP, 84f),
+            $"PKA bolt damages and knocks back live MobMovement target (vel={kbVel:0.00}, hp={kbTarget.GetComponent<Health>().CurrentHP:0.0})");
+        Destroy(kbTarget);
 
         yield return PressKey(Key.X);
         Check(hands.HeldItem(hands.CurrentHandSlot) == null && !controller.HasActiveRangedWeapon
             && GameObject.Find("Held ranged weapon") == null && !hands.IsTwoHandWielded(pka)
             && !hands.IsHandReserved(HandSystem.HandSlot.Right),
             "switching hands unwields the PKA, clears reservation and hides its visual");
-        var unarmedTarget = MakeTarget("unarmed regression target", player + Vector2.up * .75f, 100);
+        var unarmedTarget = MakeTarget("unarmed regression target", player + Vector2.up * .4f, 100);
         yield return PointAt(unarmedTarget.transform.position);
         yield return TapPrimary();
         yield return new WaitForSecondsRealtime(.25f);
-        Check(Approximately(unarmedTarget.GetComponent<Health>().CurrentHP, 90f),
-            "empty-hand primary still uses existing 10-damage unarmed attack");
+        Check(Approximately(unarmedTarget.GetComponent<Health>().CurrentHP, 98f),
+            "empty-hand primary uses balanced 2-damage unarmed attack");
 
         yield return PressKey(Key.Digit1);
+        yield return WaitForModeSwitch(movement);
         var bat = FindWorldItem("Baseball bat");
         Check(bat != null && hands.TryPickup(bat), "existing baseball bat still picks up into the other hand");
         yield return PressKey(Key.Digit1);
+        yield return WaitForModeSwitch(movement);
         var batTarget = MakeTarget("bat regression target", player + Vector2.left * 1.05f, 100);
         yield return PointAt(batTarget.transform.position);
         yield return TapPrimary();
@@ -264,10 +284,12 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
 
         yield return PressKey(Key.X);
         yield return PressKey(Key.Digit1);
+        yield return WaitForModeSwitch(movement);
         Check(hands.ReleaseActiveItem(false, mouse.position.ReadValue()) && bat.gameObject.activeSelf,
             "releasing the offhand item makes it available for wielding");
         yield return PressKey(Key.X);
         yield return PressKey(Key.Digit1);
+        yield return WaitForModeSwitch(movement);
         Check(hands.TryMoveActiveItemTo(HandSystem.HandSlot.Right)
             && hands.HeldItem(HandSystem.HandSlot.Right) == pka
             && hands.HeldItem(HandSystem.HandSlot.Left) == null,
@@ -337,6 +359,39 @@ public class ProtoKineticAcceleratorTest : MonoBehaviour
         target.SetActive(true);
         Physics2D.SyncTransforms();
         return target;
+    }
+
+    GameObject MakeDynamicMobTarget(string name, Vector2 position, int maxHealth)
+    {
+        var target = new GameObject(name);
+        target.SetActive(false);
+        target.transform.position = position;
+        var body = target.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Dynamic;
+        body.gravityScale = 0f;
+        body.constraints = RigidbodyConstraints2D.FreezeRotation;
+        var box = target.AddComponent<BoxCollider2D>();
+        box.size = new Vector2(.45f, .45f);
+        var renderer = target.AddComponent<SpriteRenderer>();
+        var health = target.AddComponent<Health>();
+        JsonUtility.FromJsonOverwrite("{\"maxHP\":" + maxHealth + "}", health);
+        var mob = target.AddComponent<MobMovement>();
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        typeof(MobMovement).GetField("mobBody", flags).SetValue(mob, body);
+        typeof(MobMovement).GetField("mobRenderer", flags).SetValue(mob, renderer);
+        target.SetActive(true);
+        Physics2D.SyncTransforms();
+        return target;
+    }
+
+    IEnumerator WaitForModeSwitch(PlayerMovement movement)
+    {
+        float waited = 0f;
+        while (movement.IsSwitchingMode && waited < 3f)
+        {
+            yield return null;
+            waited += Time.unscaledDeltaTime;
+        }
     }
 
     IEnumerator PressKey(Key key)

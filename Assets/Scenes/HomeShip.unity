@@ -63406,7 +63406,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 03814dfb16588fcc2b74b7fc34c63a70, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
-  moveSpeed: 5
+  moveSpeed: 4.25
   suitRenderer: {fileID: 1107762898}
   helmetRenderer: {fileID: 1678282632}
   suitSprites:
