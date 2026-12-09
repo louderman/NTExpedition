@@ -2,9 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Normal HomeShip world pickup, using the same lifecycle as the other starter weapons
-// (ProtoKineticAcceleratorSpawner / BaseballBatSpawner): one instance per HomeShip load, no duplication
-// when the loadout is already in transit through a portal hop.
+// HomeShip fixtures for the opt-in shotgun and two-handed wield tests.
 public class DoubleBarrelShotgunSpawner : MonoBehaviour
 {
     // Spare shells beside the gun so the two-shell chamber can actually be reloaded in normal play.
@@ -14,6 +12,10 @@ public class DoubleBarrelShotgunSpawner : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "--shotgun-self-test") < 0 &&
+            Array.IndexOf(args, "--two-hand-wield-self-test") < 0) return;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Spawn(SceneManager.GetActiveScene());
     }
@@ -55,8 +57,7 @@ public class DoubleBarrelShotgunSpawner : MonoBehaviour
         var args = Environment.GetCommandLineArgs();
         if (Array.IndexOf(args, "--shotgun-self-test") >= 0)
             hands.gameObject.AddComponent<ShotgunCombatTest>().Configure(hands, instance.GetComponent<ItemComponent>());
-        // Kanban t_e3f9cbfe: the two-handed wield / loot / status-bar test needs the shotgun, the bat, the PKA
-        // and one genuinely one-hand item, all of which the HomeShip deck already carries.
+        // The two-hand test also uses the bat, the PKA and a one-handed item.
         if (Array.IndexOf(args, "--two-hand-wield-self-test") >= 0)
         {
             var bat = FindWorldItem("Baseball bat");

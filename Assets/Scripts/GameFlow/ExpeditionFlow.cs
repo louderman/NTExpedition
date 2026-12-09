@@ -15,6 +15,7 @@ public class ExpeditionFlow : MonoBehaviour
     public AudioSource musicSource;
     public AudioSource effectsSource;
     [SerializeField] private ExpeditionMenu menu;
+    [SerializeField] private bool practiceMode;
     public PlayerMovement player;
 
     [Header("Lab 5 ScriptableObject runtime data")]
@@ -56,10 +57,10 @@ public class ExpeditionFlow : MonoBehaviour
             buffs = player.GetComponent<BuffStateController>();
         }
         if (musicSource != null && config != null && config.music != null) musicSource.Play();
-        if (bestScore != null) bestScore.SetValue(PlayerPrefs.GetInt(SaveKey, 0));
+        if (!practiceMode && bestScore != null) bestScore.SetValue(PlayerPrefs.GetInt(SaveKey, 0));
         if (runScore != null) runScore.ValueChanged += OnRunScoreChanged;
         if (menu != null) menu.Initialize(this);
-        if (screen == Screen.World) EnsureAwayTimerStarted();
+        if (screen == Screen.World && !practiceMode) EnsureAwayTimerStarted();
     }
 
     void OnDestroy()
@@ -76,10 +77,10 @@ public class ExpeditionFlow : MonoBehaviour
         }
         if (screen != Screen.World || IsGameOver) return;
 
-        EnsureAwayTimerStarted();
+        if (!practiceMode) EnsureAwayTimerStarted();
         bool aboardShip = player != null && HomeShipStaging.Instance != null &&
             HomeShipStaging.Instance.ContainsPoint(player.transform.position);
-        bool timerDisabled = GameplaySettings.Debug?.disableExpeditionTimer == true;
+        bool timerDisabled = practiceMode || GameplaySettings.Debug?.disableExpeditionTimer == true;
         bool timerPaused = timerDisabled || aboardShip || IsPaused || modalOpen || navigating;
         RoomRunState.TickAwayTimer(Time.deltaTime, timerPaused);
         if (!timerDisabled && RoomRunState.AwayTimerStarted && RoomRunState.AwayTimeRemaining <= 0f)
@@ -109,7 +110,7 @@ public class ExpeditionFlow : MonoBehaviour
     // Real disk persistence for the best score only; the current run score is ScriptableObject data.
     void OnRunScoreChanged(int value)
     {
-        if (bestScore == null || value <= bestScore.Value) return;
+        if (practiceMode || bestScore == null || value <= bestScore.Value) return;
         bestScore.SetValue(value); // raises the OnBestScoreChanged channel through the variable
         PlayerPrefs.SetInt(SaveKey, value);
         PlayerPrefs.Save();
@@ -140,6 +141,7 @@ public class ExpeditionFlow : MonoBehaviour
 
     public void ResetBestScore()
     {
+        if (practiceMode) return;
         if (bestScore != null) bestScore.SetValue(0);
         PlayerPrefs.DeleteKey(SaveKey); // never deletes unrelated preferences
         PlayerPrefs.Save();
@@ -156,6 +158,15 @@ public class ExpeditionFlow : MonoBehaviour
         // run score, audio), so restarting the game returns the whole level to its authored start
         // state without any manager object holding the values.
         if (onGameRestart != null) onGameRestart.Raise();
+#if UNITY_EDITOR
+        if (practiceMode)
+        {
+            navigating = true;
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(gameObject.scene.path,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            return;
+        }
+#endif
         Navigate(config.firstWorld);
     }
 
@@ -204,7 +215,7 @@ public class ExpeditionFlow : MonoBehaviour
         if (musicSource != null) musicSource.Stop();
         PlayEffect(config != null ? config.gameOverSound : null);
         int score = runScore != null ? runScore.Value : 0;
-        int best = bestScore != null ? bestScore.Value : 0;
+        int best = !practiceMode && bestScore != null ? bestScore.Value : 0;
         if (menu != null) menu.ShowGameOver(score, best, deathCause);
         SetPlayerInput(false);
         Time.timeScale = 0f;

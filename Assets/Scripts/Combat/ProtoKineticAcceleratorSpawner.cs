@@ -11,6 +11,9 @@ public class ProtoKineticAcceleratorSpawner : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--pka-self-test") < 0 &&
+            !RunningLegacySelfTest()) return;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Spawn(SceneManager.GetActiveScene());
     }
@@ -19,7 +22,6 @@ public class ProtoKineticAcceleratorSpawner : MonoBehaviour
 
     static void Spawn(Scene scene)
     {
-        // A loadout arriving through a portal hop already carries the accelerator: never hand out a second one.
         if (scene.name != "HomeShip" || GameObject.Find("ProtoKineticAccelerator") != null || PlayerLoadoutCarry.PendingCarry) return;
         var hands = UnityEngine.Object.FindFirstObjectByType<HandSystem>();
         var prefab = Resources.Load<GameObject>("WorldItems/ProtoKineticAccelerator");

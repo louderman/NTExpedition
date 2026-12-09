@@ -12,6 +12,10 @@ public class BaseballBatSpawner : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
+        var args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "--baseball-bat-self-test") < 0 &&
+            Array.IndexOf(args, "--two-hand-wield-self-test") < 0) return;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Spawn(SceneManager.GetActiveScene());
     }
@@ -29,7 +33,7 @@ public class BaseballBatSpawner : MonoBehaviour
             return;
         }
 
-        // Keep the retained pickup clear of the starter PKA while remaining in pickup range.
+        // Keep the self-test pickups within reach while leaving room between them.
         var bat = Instantiate(prefab,
             hands.transform.position + Vector3.left * 1.2f + Vector3.up * .7f, Quaternion.identity);
         bat.name = "BaseballBat";
