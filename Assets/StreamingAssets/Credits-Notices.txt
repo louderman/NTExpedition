@@ -1,0 +1,167 @@
+WRECKBOUND — CREDITS, LICENCES AND SOURCE RECORDS
+==================================================
+This file is the complete notices document that ships with the game. The in-game
+Credits screen lists the short form: what each asset belongs to and where to find
+it. This document keeps the full licence terms, change records and provenance.
+
+Project:  Wreckbound (50.033 Game Development and Design course project)
+Engine:   Unity 6000.6.0f1
+Revision of the asset records: repository baseline cdfd168
+
+Every per-file record (source path, upstream revision, licence and copyright
+line) also ships in the project beside the asset itself, as source-meta.json,
+*-attributions.yml or ATTRIBUTION.txt in the asset's folder.
+
+
+1. MUSIC
+--------
+Three tracks, all published on Bolgarich's YouTube channel
+(https://www.youtube.com/@bolgarich1181):
+
+  Running Out V2                  https://youtu.be/DyLoa7ybbdk
+  Deadline: The End of The Expedition   https://youtu.be/q7_NFEeeEac
+  Tango with Bloodshed (Hijack theme)   https://youtu.be/zGcGAHBf6Ss
+
+Permission, in the creator's own words:
+  "I allow you to use it when referring to me as the creator."
+  (Tango with Bloodshed: "It's free to use, just referring to me as the creator.")
+
+This permission is a creator statement, not a formal SPDX licence. No track is
+presented here as Creative Commons licensed on the strength of that statement.
+
+Separate CC BY 4.0 records do exist for two of the tracks in upstream SS14
+projects:
+  Deadline: The End of The Expedition — space-wizards/space-station-14,
+    Resources/Audio/Expedition/attributions.yml, CC-BY-4.0, copyright Bolgarich.
+  Tango with Bloodshed — RMC-14/RMC-14,
+    Resources/Audio/_RMC14/Hijack/attributions.yml, CC-BY-4.0,
+    copyright Bolgarich.
+
+Attribution ambiguity retained, not resolved: the video "Running Out V2" is
+published on Bolgarich's channel but its title credits Sanabi, and no upstream
+Creative Commons record was found for it. It is therefore attributed to the
+Bolgarich channel as the source rather than asserted as sole authorship by
+either name. Resolving who composed it needs the creator or the team.
+
+Not in the current repository build: none of the three tracks ships at baseline
+cdfd168. The build's placeholder loop is Assets/Audio/Music/expedition-loop.wav,
+which has no recorded source.
+
+
+2. SPRITES, TILES AND SOUND EFFECTS
+-----------------------------------
+Original Wreckbound art (project's own pixel art, per
+Assets/Sprites/Mobs/ATTRIBUTION.txt):
+  Shellback, Brood Tender and the healing orb.
+
+All remaining art and sound was imported from Space Station 14 and SS13 forks.
+Upstream repositories named in the shipped records:
+
+  Frontier Station 14      https://github.com/new-frontiers-14/frontier-station-14
+  Space Station 14         https://github.com/space-wizards/space-station-14
+  Wizden fork              https://github.com/PyotrIgn/wizden-space-station-14
+  tgstation                https://github.com/tgstation/tgstation
+  goonstation              https://github.com/goonstation/goonstation
+  Baystation 12            https://github.com/Baystation12/Baystation12
+  TerraGov-Marine-Corps    https://github.com/tgstation/TerraGov-Marine-Corps
+  Paradise                 https://github.com/ParadiseSS13/Paradise
+  /vg/station              https://github.com/vgstation-coders/vgstation13
+  CEV-Eris                 https://github.com/discordia-space/CEV-Eris
+  CM-SS13                  https://github.com/cmss13-devs/cmss13
+  Mojave-Sun               https://github.com/Mojave-Sun/mojave-sun-13
+  Fortuna                  https://github.com/FortunaSS13/Fortuna
+  BeeStation               https://github.com/BeeStation/BeeStation-Hornet
+  Shiptest                 https://github.com/shiptest-ss13/Shiptest
+
+Recorded upstream revisions include fc74013, 93da566 and a2d4b0d
+(frontier-station-14), 66a0201 (wizden fork) and per-file commits in
+tgstation, as listed in each asset's source-meta.json.
+
+2a. Licence distribution of the shipped imports
+    CC BY-SA 3.0 — the large majority: hull, wall, window, floor, asteroid,
+      catwalk and lattice tiles, doors, grilles, SMES, portable generator,
+      substation, canisters, closets, chairs, tables, consoles, crates, plants,
+      lights, signs and nameplates, derelict decor and damage decals, flesh
+      golem / lover / shared mob art, xeno spitter sheets, mining hardsuit,
+      proto-kinetic accelerator, shove and explosion effects, harm and disarm
+      icons, backpack, satchel, food and drink icons, shotgun shells and
+      pellets, melee / punch / explosion / enemy sounds.
+    CC BY-SA 4.0 — Gyroscope and Thruster art (Shaeone; Baystation 12),
+      Assets/Sprites/SS14/SalvageShuttle/Shuttles/.
+    CC0 1.0 — parallax background (Screaming Brain Studios, via
+      opengameart.org), flesh kudzu sprites (EmoGarbage404 and tom-leys), and
+      the wield-refusal click (el_boss / mirrorcult via Frontier;
+      https://freesound.org/people/el_boss/sounds/677861/).
+    CC BY-NC-SA 3.0 and CC BY-NC 4.0 — see section 3.
+
+2b. Named contributors recorded against individual files
+    PixelTK (hand-slot and slot-status icons, modified), Swept and Easypoll
+    (baseball bat, modified), Flareguy (double-barrel shotgun bolt-open state),
+    RiceMar1244 (shotgun in-hand / wielded sprites), jackfrost, Bhijn and Myr /
+    deathride58 (combat-mode web, eye states), Shaeone (gyroscope/thruster),
+    Screaming Brain Studios, EmoGarbage404, tom-leys, el_boss.
+
+2c. Changes made on import
+    RSIs were sliced into Unity sprites and assembled into prefabs; harm and
+    disarm icons were heavily modified; hand-slot icons were modified by
+    PixelTK; the baseball bat was modified by Swept and Easypoll; the shotgun
+    bolt-open state was modified by Flareguy; the xeno spitter sheet is sliced
+    into four 48x48 directions. Unchanged files are copies. These change
+    records are repeated in each asset's own source-meta.json.
+
+
+3. NON-COMMERCIAL ITEMS PRESENT IN THE BUILD
+--------------------------------------------
+The following shipped imports carry NonCommercial terms. This is a course
+project and is not sold. They are listed here rather than removed or
+relabelled:
+  1. Hand-slot / slot-status icons — CC BY-NC-SA 3.0 (goonstation via SS14,
+     modified by PixelTK), Assets/Sprites/SS14/HandUI/.
+  2. concrete.png and grayconcrete.png — CC BY-NC-SA 3.0 (goonstation),
+     Assets/Sprites/SS14/SalvageShuttle/Tiles/Concrete/.
+  3. Baseball bat sprite — CC BY-NC-SA 3.0 (goonstation, modified by
+     Swept/Easypoll), Assets/ThirdParty/FrontierStation14/BaseballBat/.
+  4. Double-barrel shotgun and its in-hand sprites (37 PNGs) — CC BY-NC 4.0
+     (tgstation), Assets/Resources/WorldItems/DoubleBarrelArt/.
+  5. Xeno acid projectile (xeno_toxic.png) — CC BY-NC 4.0
+     (TerraGov-Marine-Corps), Assets/Sprites/SS14/XenoSpitter/.
+  6. Alien acid-spit sound — CC BY-NC-SA 3.0 (tgstation),
+     Assets/Audio/SS14/Enemies/alien_spitacid.ogg.
+
+Note on folders: the Hull, ShipKit/Floors and SalvageShuttle/Tiles folders list
+NC entries in their upstream attributions, but every file actually imported from
+them is CC BY-SA 3.0. Only the files listed above are NC.
+
+
+4. LICENCE TEXTS
+----------------
+  CC BY-SA 3.0    https://creativecommons.org/licenses/by-sa/3.0/
+  CC BY-SA 4.0    https://creativecommons.org/licenses/by-sa/4.0/
+  CC BY-NC-SA 3.0 https://creativecommons.org/licenses/by-nc-sa/3.0/
+  CC BY-NC 4.0    https://creativecommons.org/licenses/by-nc/4.0/
+  CC0 1.0         https://creativecommons.org/publicdomain/zero/1.0/
+
+
+5. FONTS AND LOGO
+-----------------
+  Barlow Condensed — The Barlow Project Authors, SIL OFL 1.1
+    (Assets/UI/Fonts/BarlowCondensed/OFL.txt, https://scripts.sil.org/OFL).
+  IBM Plex Sans — IBM Corp., SIL OFL 1.1
+    (Assets/UI/Fonts/IBMPlexSans/OFL.txt).
+  Wreckbound logo — supplied by the team.
+  prstart.ttf — embedded copyright reads "© 2001 codeman38. Character shapes
+    from various Namco games." The font file carries no licence statement and
+    a commonly claimed OFL 1.1 licence for "Press Start 2P" could not be
+    verified from the file or from any shipped notice, so no licence is
+    asserted for it.
+
+
+6. FILES WITH NO PROVENANCE RECORD
+----------------------------------
+These shipped files have no source record in the repository, so they are not
+attributed to any third party (attributing them would be invention):
+  Assets/Audio/SFX/{death,game-over,pickup,spawn}.wav
+  Assets/Audio/Music/expedition-loop.wav
+  Assets/Sprites/Themes/{Lab,Overrun,Overrun Hallway,image}.png
+  Assets/Sprites/Pickups/{overcharge,repair}.png
+  Assets/UI/Fonts/prstart.ttf (see section 5)

@@ -41,6 +41,7 @@ public class ExpeditionMenu : MonoBehaviour
     [SerializeField] private TMP_Text confirmationText;
     [SerializeField] private TMP_Text confirmationAction;
     [SerializeField] private ScrollRect instructionsScroll;
+    [SerializeField] private ScrollRect creditsScroll;
     [SerializeField] private RectTransform loadingIndicator;
 
     private readonly Stack<(Page page, GameObject selection)> modals = new();
@@ -90,12 +91,15 @@ public class ExpeditionMenu : MonoBehaviour
 
         var keyboard = Keyboard.current;
         if (keyboard == null || isLoading) return;
-        if (modals.Count > 0 && modals.Peek().page == instructions)
+        var scroll = modals.Count > 0 ? ScrollFor(modals.Peek().page) : null;
+        if (scroll != null)
         {
-            if (keyboard.pageDownKey.wasPressedThisFrame)
-                instructionsScroll.verticalNormalizedPosition = Mathf.Clamp01(instructionsScroll.verticalNormalizedPosition - 0.4f);
-            if (keyboard.pageUpKey.wasPressedThisFrame)
-                instructionsScroll.verticalNormalizedPosition = Mathf.Clamp01(instructionsScroll.verticalNormalizedPosition + 0.4f);
+            // Dialog text cannot be cut off: Page Up/Down and the arrows page a scrollable modal.
+            float step = 0f;
+            if (keyboard.pageDownKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame) step = -0.4f;
+            if (keyboard.pageUpKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame) step = 0.4f;
+            if (step != 0f)
+                scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition + step);
         }
         // uGUI handles arrows and submit. Tab also cycles within the active screen/modal.
         if (keyboard.tabKey.wasPressedThisFrame)
@@ -119,6 +123,10 @@ public class ExpeditionMenu : MonoBehaviour
             (index + (backwards ? available.Length - 1 : 1)) % available.Length;
         Select(available[index]);
     }
+
+    // Only the Instructions and Credits dialogs scroll; every other page has no ScrollRect.
+    ScrollRect ScrollFor(Page page) =>
+        page == instructions ? instructionsScroll : page == credits ? creditsScroll : null;
 
     static void Select(Selectable target)
     {
@@ -167,7 +175,12 @@ public class ExpeditionMenu : MonoBehaviour
         instructionsScroll.verticalNormalizedPosition = 1f;
     }
 
-    public void ShowCredits() => Open(credits);
+    public void ShowCredits()
+    {
+        Open(credits);
+        Canvas.ForceUpdateCanvases();
+        if (creditsScroll != null) creditsScroll.verticalNormalizedPosition = 1f;
+    }
     public void ShowRecords() => Open(records);
     public void Play() => flow.Play();
     public void Continue() => flow.ContinueToWorld();
