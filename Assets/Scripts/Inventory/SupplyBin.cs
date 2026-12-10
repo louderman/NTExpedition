@@ -141,8 +141,9 @@ public sealed class SupplyBin : MonoBehaviour
     {
         var settings = GameplaySettings.Expedition;
         if (settings == null || RoomRunState.RoomsVisited == 0) return true;
-        int growth = settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
         var food = Find(Kind.Food); var water = Find(Kind.Water);
-        return food != null && water != null && food.Count >= settings.requiredFood + growth && water.Count >= settings.requiredWater + growth;
+        int foodNeeded = settings.RequiredSupplies(settings.requiredFood, RoomRunState.RoomsVisited);
+        int waterNeeded = settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited);
+        return food != null && water != null && food.Count >= foodNeeded && water.Count >= waterNeeded;
     }
 }

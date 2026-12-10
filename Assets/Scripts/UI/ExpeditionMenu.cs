@@ -217,9 +217,8 @@ public class ExpeditionMenu : MonoBehaviour
     {
         if (supplyFoodLabel == null || supplyWaterLabel == null) return;
         var settings = GameplaySettings.Expedition;
-        int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
-        int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
-        int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
+        int foodNeed = settings == null ? 3 : settings.RequiredSupplies(settings.requiredFood, RoomRunState.RoomsVisited);
+        int waterNeed = settings == null ? 3 : settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited);
         if (RoomRunState.RoomsVisited == 0)
         {
             supplyFoodLabel.text = "Food: —";

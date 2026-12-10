@@ -112,6 +112,10 @@ public static class LootSpawner
         Rect ship = ShipBoundsFor(scene, out bool shipStaged);
         int seed = unchecked(Seed ^ StableHash(scene.name));
         var rng = new System.Random(seed);
+        int guaranteedFood;
+        int guaranteedWater;
+        Dictionary<LootSpawnPoint, LootCategory> provisionMarkers = SelectProvisionMarkers(
+            points, floor, wall, reach, ship, seed, out guaranteedFood, out guaranteedWater);
 
         for (int i = 0; i < points.Count; i++)
         {
@@ -137,6 +141,27 @@ public static class LootSpawner
             var origin = floor.GetCellCenterWorld(cell);
             var rolled = new List<string>();
             var placement = new Placement(floor, wall, reach, ship, point.Label);
+
+            if (provisionMarkers.TryGetValue(point, out LootCategory provisionCategory))
+            {
+                var provision = point.Pool.RollIn(provisionCategory, rng);
+                if (provision == null)
+                {
+                    lastReport.Add("point " + point.Label + ": AUTHORING ERROR - no " +
+                                   provisionCategory + " entry for reserved provision marker");
+                    Debug.LogError(LogTag + " '" + scene.name + "' point " + point.Label +
+                                   ": reserved provision marker has no " + provisionCategory + " entry");
+                    continue;
+                }
+
+                SpawnEntry(provision, origin, root, rng, placement);
+                rolled.Add("PROVISION-" + provisionCategory + ":" + provision.item.name);
+                lastReport.Add("point " + point.Label + " cell(" + cell.x + "," + cell.y + ") world" + Fmt(origin) +
+                               " walk=" + (walk < 0 ? "UNREACHABLE" : walk + "t") +
+                               " placed=" + placement.Taken + " reserved=" + provisionCategory +
+                               " snapped=" + Fmt(point.transform.position) + " -> (" + string.Join(", ", rolled) + ")");
+                continue;
+            }
 
             float spawnChance = point.SpawnChance;
             if (spawnChance <= 0f || (spawnChance < 1f && rng.NextDouble() >= spawnChance))
@@ -185,9 +210,83 @@ public static class LootSpawner
         Physics2D.SyncTransforms();
 
         LastRollSummary = "'" + scene.name + "' seed " + seed + " shipClearance=" + (shipStaged ? "staged" : "not-yet-staged") +
-                          " points " + points.Count + " items " + LastSpawnedItems + " categories " + CategoryText();
+                          " points " + points.Count + " provisions Food=" + guaranteedFood + " Water=" + guaranteedWater +
+                          " items " + LastSpawnedItems + " categories " + CategoryText();
         Debug.Log(LogTag + " " + LastRollSummary);
         for (int i = 0; i < lastReport.Count; i++) Debug.Log(LogTag + "   " + lastReport[i]);
+    }
+
+    static Dictionary<LootSpawnPoint, LootCategory> SelectProvisionMarkers(
+        List<LootSpawnPoint> points, Tilemap floor, Tilemap wall, Dictionary<Vector3Int, int> reach,
+        Rect ship, int sceneSeed, out int selectedFood, out int selectedWater)
+    {
+        var selected = new Dictionary<LootSpawnPoint, LootCategory>();
+        selectedFood = 0;
+        selectedWater = 0;
+
+        var settings = GameplaySettings.Expedition;
+        if (settings == null || RoomRunState.RoomsVisited <= 0) return selected;
+
+        int foodTarget = settings.RequiredSupplies(settings.requiredFood, RoomRunState.RoomsVisited) +
+                         Mathf.Max(0, settings.guaranteedSupplySurplus);
+        int waterTarget = settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited) +
+                          Mathf.Max(0, settings.guaranteedSupplySurplus);
+
+        var candidates = new List<LootSpawnPoint>();
+        for (int i = 0; i < points.Count; i++)
+        {
+            LootSpawnPoint point = points[i];
+            if (point == null || point.Pool == null || point.Pool.IsEmpty) continue;
+            if (!HasEligibleEntry(point.Pool, LootCategory.Food) &&
+                !HasEligibleEntry(point.Pool, LootCategory.Water)) continue;
+            if (!SnapToLegalCell(floor, wall, reach, ship, point.transform.position, out _, out _)) continue;
+            candidates.Add(point);
+        }
+
+        var selectionRng = new System.Random(unchecked(sceneSeed ^ StableHash("provision-markers")));
+        for (int i = candidates.Count - 1; i > 0; i--)
+        {
+            int swap = selectionRng.Next(i + 1);
+            LootSpawnPoint temporary = candidates[i];
+            candidates[i] = candidates[swap];
+            candidates[swap] = temporary;
+        }
+
+        // Alternate categories while walking the shuffled list so both supplies are spread around the room.
+        bool chooseFood = selectionRng.Next(2) == 0;
+        for (int i = 0; i < candidates.Count && (selectedFood < foodTarget || selectedWater < waterTarget); i++)
+        {
+            LootSpawnPoint point = candidates[i];
+            bool canFood = selectedFood < foodTarget && HasEligibleEntry(point.Pool, LootCategory.Food);
+            bool canWater = selectedWater < waterTarget && HasEligibleEntry(point.Pool, LootCategory.Water);
+            LootCategory category;
+            if (canFood && canWater) category = chooseFood ? LootCategory.Food : LootCategory.Water;
+            else if (canFood) category = LootCategory.Food;
+            else if (canWater) category = LootCategory.Water;
+            else continue;
+
+            selected.Add(point, category);
+            if (category == LootCategory.Food) selectedFood++;
+            else selectedWater++;
+            chooseFood = !chooseFood;
+        }
+
+        if (selectedFood < foodTarget || selectedWater < waterTarget)
+            Debug.LogError(LogTag + " provision guarantee could reserve only Food=" + selectedFood + "/" + foodTarget +
+                           " Water=" + selectedWater + "/" + waterTarget +
+                           "; add more valid loot markers to this room");
+
+        return selected;
+    }
+
+    static bool HasEligibleEntry(LootPool pool, LootCategory category)
+    {
+        if (pool == null) return false;
+        var entries = pool.Entries;
+        for (int i = 0; i < entries.Length; i++)
+            if (entries[i] != null && entries[i].item != null && entries[i].weight > 0f &&
+                entries[i].category == category) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ authoring -> points

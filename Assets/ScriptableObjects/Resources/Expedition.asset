@@ -14,4 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ExpeditionSettings
   requiredFood: 3
   requiredWater: 3
-  requirementIncreasePerLevel: 1
+  requirementIncreases:
+  - 1
+  - 1
+  - 2
+  - 1
+  - 2
+  - 3
+  continuingRequirementIncrease: 2
+  maximumRequiredSupplies: 15
+  guaranteedSupplySurplus: 5

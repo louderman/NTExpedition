@@ -126,9 +126,8 @@ public class ScenePortal : MonoBehaviour
             RoomRunState.RoomsVisited > 0 && !SupplyBin.RequirementsMet())
         {
             var settings = GameplaySettings.Expedition;
-            int growth = settings == null ? 0 : settings.requirementIncreasePerLevel * Mathf.Max(0, RoomRunState.RoomsVisited - 1);
-            int foodNeed = (settings == null ? 3 : settings.requiredFood) + growth;
-            int waterNeed = (settings == null ? 3 : settings.requiredWater) + growth;
+            int foodNeed = settings == null ? 3 : settings.RequiredSupplies(settings.requiredFood, RoomRunState.RoomsVisited);
+            int waterNeed = settings == null ? 3 : settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited);
             var food = SupplyBin.Find(SupplyBin.Kind.Food); var water = SupplyBin.Find(SupplyBin.Kind.Water);
             int foodHave = food == null ? 0 : food.Count, waterHave = water == null ? 0 : water.Count;
             prompt = $"Need Food {foodHave}/{foodNeed}  |  Water {waterHave}/{waterNeed}";
@@ -170,9 +169,8 @@ public class ScenePortal : MonoBehaviour
         var settings = GameplaySettings.Expedition;
         if (settings == null || RoomRunState.RoomsVisited == 0) return true;
 
-        int growth = settings.requirementIncreasePerLevel * (RoomRunState.RoomsVisited - 1);
-        int foodNeeded = settings.requiredFood + growth;
-        int waterNeeded = settings.requiredWater + growth;
+        int foodNeeded = settings.RequiredSupplies(settings.requiredFood, RoomRunState.RoomsVisited);
+        int waterNeeded = settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited);
         if (foodNeeded <= 0 && waterNeeded <= 0) return true;
 
         var foodBin = SupplyBin.Find(SupplyBin.Kind.Food);
