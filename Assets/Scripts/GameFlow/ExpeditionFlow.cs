@@ -210,6 +210,7 @@ public class ExpeditionFlow : MonoBehaviour
     public void EndRun(string deathCause = "Killed by a mob")
     {
         if (IsGameOver) return;
+        SupplyBin.ClearAllContents();
         IsGameOver = true;
         IsPaused = false;
         if (musicSource != null) musicSource.Stop();
