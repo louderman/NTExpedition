@@ -43,13 +43,7 @@ public class ExpeditionFlow : MonoBehaviour
 
     void Start()
     {
-        if (screen == Screen.World && GameplaySettings.Debug?.fullBright == true)
-        {
-            foreach (var light in FindObjectsByType<UnityEngine.Rendering.Universal.Light2D>(FindObjectsSortMode.None))
-                if (light.gameObject.scene == gameObject.scene &&
-                    light.lightType == UnityEngine.Rendering.Universal.Light2D.LightType.Global)
-                    light.intensity = 1f;
-        }
+        if (screen == Screen.World) DemoOptions.ApplyLighting();
         Time.timeScale = 1f;
         if (player != null)
         {

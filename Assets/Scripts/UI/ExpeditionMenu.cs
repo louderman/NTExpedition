@@ -71,6 +71,7 @@ public class ExpeditionMenu : MonoBehaviour
         {
             CreateOxygenHud();
             StyleGameplayToolbar();
+            CreateDemoOptions();
         }
         foreach (var page in new[] { mainMenu, briefing, gameplay, pause, gameOver,
                      instructions, credits, records, confirmation, loading })
@@ -80,6 +81,39 @@ public class ExpeditionMenu : MonoBehaviour
         current.Show(true);
         current.EnableInput(true);
         Select(current == gameplay ? null : current.firstSelection);
+    }
+
+    void CreateDemoOptions()
+    {
+        var panel = GameplayUiStyle.Block(pause.group.transform, "Demo options", GameplayUiStyle.Panel);
+        GameplayUiStyle.Frame(panel, GameplayUiStyle.Panel, GameplayUiStyle.Edge);
+        GameplayUiStyle.Place(panel.rectTransform, new Vector2(0f, .5f), new Vector2(28f, 0f), new Vector2(355f, 178f));
+        var title = GameplayUiStyle.Label(panel.transform, "Demo options title", "DEMO OPTIONS  (this session only)", 18f, TextAlignmentOptions.Left);
+        GameplayUiStyle.Place((RectTransform)title.transform, new Vector2(0, 1), new Vector2(16, -18), new Vector2(325, 24));
+
+        AddDemoToggle(panel.transform, "Invulnerable player", new Vector2(16, -54), DemoOptions.Invincible, DemoOptions.SetInvincible, 310f);
+        AddDemoToggle(panel.transform, "High enemy spawns (next room)", new Vector2(16, -86), DemoOptions.HighEnemySpawns, DemoOptions.SetHighEnemySpawns, 310f);
+        AddDemoToggle(panel.transform, "High loot spawns (next room)", new Vector2(16, -118), DemoOptions.HighLootSpawns, DemoOptions.SetHighLootSpawns, 310f);
+        AddDemoToggle(panel.transform, "Full bright", new Vector2(16, -150), DemoOptions.FullBright, DemoOptions.SetFullBright, 310f);
+    }
+
+    static void AddDemoToggle(Transform parent, string label, Vector2 position, bool initial, UnityEngine.Events.UnityAction<bool> changed, float labelWidth)
+    {
+        var root = new GameObject(label + " Toggle", typeof(RectTransform), typeof(Toggle)).GetComponent<Toggle>();
+        root.transform.SetParent(parent, false);
+        GameplayUiStyle.Place((RectTransform)root.transform, new Vector2(0, 1), position, new Vector2(24, 24));
+        var background = GameplayUiStyle.Block(root.transform, "Checkbox", GameplayUiStyle.Track);
+        background.raycastTarget = true;
+        GameplayUiStyle.Place(background.rectTransform, Vector2.zero, Vector2.zero, new Vector2(22, 22));
+        var check = GameplayUiStyle.Block(background.transform, "Checked", GameplayUiStyle.Cyan);
+        GameplayUiStyle.Place(check.rectTransform, Vector2.one * .5f, Vector2.zero, new Vector2(13, 13));
+        root.targetGraphic = background;
+        root.graphic = check;
+        root.transition = Selectable.Transition.None;
+        root.isOn = initial;
+        root.onValueChanged.AddListener(changed);
+        var text = GameplayUiStyle.Label(parent, label + " Label", label, 17f, TextAlignmentOptions.Left);
+        GameplayUiStyle.Place((RectTransform)text.transform, new Vector2(0, 1), position + new Vector2(30, 0), new Vector2(labelWidth - 30f, 26));
     }
 
     void Update()

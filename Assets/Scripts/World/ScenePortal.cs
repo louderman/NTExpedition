@@ -227,7 +227,7 @@ public class ScenePortal : MonoBehaviour
         {
             if (!TryProvisionNextRound()) return;
             RoomRunState.ResetAwayTimer();
-            int enemyCount = randomRoomConfig.GetEnemyCount(selectedRoom, RoomRunState.RoomsVisited);
+            int enemyCount = DemoOptions.EnemyCount(randomRoomConfig.GetEnemyCount(selectedRoom, RoomRunState.RoomsVisited));
             RoomRunState.PrepareRoom(sceneToLoad, enemyCount);
         }
 

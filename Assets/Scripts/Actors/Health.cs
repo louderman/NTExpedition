@@ -68,7 +68,7 @@ public class Health : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        if (GameplaySettings.Debug?.playerInvincibility == true && TryGetComponent<PlayerMovement>(out _))
+        if ((GameplaySettings.Debug?.playerInvincibility == true || DemoOptions.Invincible) && TryGetComponent<PlayerMovement>(out _))
             return;
         if(CurrentHP <= 0)
         {
