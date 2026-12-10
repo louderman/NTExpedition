@@ -432,13 +432,13 @@ public class CrateDragPlaytest : MonoBehaviour
         var icon = SlotIconFor(hand);
         return icon == null || !icon.enabled ? null : icon.sprite;
     }
-    // True when that hand's row reads exactly its own held item's display name (or nothing when the hand is
-    // empty). Only valid while no drag is shown on that hand - every caller is in such a state.
+    // A held name can expire while the driver waits for input. Any visible name must match the held item.
     bool RowMatchesHeld(HandSystem.HandSlot hand)
     {
         if (handUi == null) return true;
         var held = hands.HeldItem(hand);
-        return held == null ? HudText(hand) == null : HudText(hand) == ItemDragSystem.ItemDisplayName(held);
+        var text = HudText(hand);
+        return text == null || (held != null && text == ItemDragSystem.ItemDisplayName(held));
     }
     bool RowsMatchHeldState() => RowMatchesHeld(HandSystem.HandSlot.Left) && RowMatchesHeld(HandSystem.HandSlot.Right);
     bool NoDragRowOrIcon(HandSystem.HandSlot hand) =>
@@ -646,8 +646,7 @@ public class CrateDragPlaytest : MonoBehaviour
         // The other hand is independent: it shows only its OWN state - the item it holds, or nothing at all -
         // and never the crate drag that the first hand is showing.
         Expect("the other hand's row shows only its own state, never the crate drag",
-            (otherHeld == null ? HudText(otherHand) == null
-                               : HudText(otherHand) == ItemDragSystem.ItemDisplayName(otherHeld)) &&
+            RowMatchesHeld(otherHand) &&
             (handUi == null || (!handUi.IsOccupiedShown(otherHand) && !handUi.IsOccupiedIconShown(otherHand))));
         Log("HUD rows while the crate is dragged: " + dragHand + "=\"" + HudText(dragHand) + "\" " + otherHand +
             "=\"" + HudText(otherHand) + "\" (held: " + (otherHeld == null ? "nothing" : otherHeld.name) + ")");
@@ -941,8 +940,9 @@ public class CrateDragPlaytest : MonoBehaviour
         if (failed) { Finish(); yield break; }
         yield return Settle(4);
         Expect("the swap did not move the item out of its hand", hands.HeldItem(heldHand) == bottle);
-        Expect("the held row stayed on the hand holding the item and did not move to the newly selected one",
-            HudText(heldHand) == bottleName && RowMatchesHeld(otherHand2));
+        Expect("the newly selected hand shows its own item name when occupied",
+            HudText(otherHand2) == (otherItem == null ? null : ItemDragSystem.ItemDisplayName(otherItem)) &&
+            RowMatchesHeld(heldHand));
         Expect("the slots still show each hand's own object",
             SlotIconShows(heldHand, bottle.Definition.ItemIcon) &&
             (otherItem == null || SlotIconShows(otherHand2, otherItem.Definition.ItemIcon)));
@@ -965,7 +965,8 @@ public class CrateDragPlaytest : MonoBehaviour
                 Log("fixture tidy-up: released weapon moved to " + otherItem.transform.position.ToString("F2"));
             }
             Expect("clearing that hand cleared its status row", HudText(otherHand2) == null);
-            Expect("the held bottle's row was untouched by the weapon release", HudText(heldHand) == bottleName);
+            Expect("the held bottle's slot was untouched by the weapon release",
+                SlotIconShows(heldHand, bottle.Definition.ItemIcon) && RowMatchesHeld(heldHand));
         }
 
         PublishPlan("ctrl-down", Vector2.zero, null, "hold Ctrl with the bottle still held in the other hand", null);
@@ -980,8 +981,8 @@ public class CrateDragPlaytest : MonoBehaviour
         Log("both hands at once: held=\"" + HudText(heldHand) + "\" at " + bothHeldRect.ToString("0") +
             " dragging=\"" + HudText(dragHand2) + "\" at " + bothDragRect.ToString("0") + " " + GateState());
         Expect("the crate drag is on the hand that did not hold the bottle", dragHand2 == otherHand2);
-        Expect("each hand shows its own state at the same time",
-            HudText(heldHand) == bottleName && HudText(dragHand2) == "Dragging " + ((IDragTarget)crate).DragDisplayName);
+        Expect("the crate status appears in its own hand while the other hand holds the bottle",
+            RowMatchesHeld(heldHand) && HudText(dragHand2) == "Dragging " + ((IDragTarget)crate).DragDisplayName);
         Expect("the two rows sit on their own hand slots and do not overlap",
             RectOnScreen(bothHeldRect) && RectOnScreen(bothDragRect) && !bothHeldRect.Overlaps(bothDragRect));
         Expect("the drag icon is on the dragging hand only, and the held hand shows the bottle in its slot instead",
@@ -990,12 +991,13 @@ public class CrateDragPlaytest : MonoBehaviour
             SlotIconShows(heldHand, bottle.Definition.ItemIcon));
         Shot("06g-two-hands");
 
-        yield return CrateToggleOff("two-hand crate hold: the crate row must clear, the held row must stay", "06g-crate-row-cleared");
+        yield return CrateToggleOff("two-hand crate hold: the crate row must clear and the held icon must stay", "06g-crate-row-cleared");
         if (failed) { Finish(); yield break; }
         yield return Settle(4);
         Expect("the crate row and its icon cleared off the dragging hand",
             HudText(dragHand2) == null && NoDragRowOrIcon(dragHand2) && NoDragRowOrIcon(heldHand));
-        Expect("the held bottle's row was untouched by the crate release", HudText(heldHand) == bottleName);
+        Expect("the held bottle's slot was untouched by the crate release",
+            SlotIconShows(heldHand, bottle.Definition.ItemIcon) && RowMatchesHeld(heldHand));
         Expect("the crate drag neither touched the held item nor the crate's world state",
             hands.HeldItem(heldHand) == bottle && hands.HeldItem(dragHand2) == null &&
             crate.GetComponent<ItemComponent>() == null && OccupiedBagCells(crateBag) == crateBagCellsAtSetup);
