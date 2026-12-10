@@ -55,7 +55,7 @@ public sealed class SupplyBin : MonoBehaviour
         panel = GetComponent<InventorySandbox>();
         if (panel == null) panel = gameObject.AddComponent<InventorySandbox>();
         panel.bag = inventory;
-        panel.bagWindow = true;
+        panel.bagWindow = false;
         panel.enabled = false;
     }
     void Update()
@@ -77,6 +77,7 @@ public sealed class SupplyBin : MonoBehaviour
         if (lidRenderer != null && openLidSprite != null && closedLidSprite != null)
             lidRenderer.sprite = open ? openLidSprite : closedLidSprite;
     }
+    internal void CloseForOtherStorage() { if (isOpen) SetOpen(false); }
     void UpdateOutline()
     {
         if (Mouse.current == null || Camera.main == null || !hitbox.enabled || Time.timeScale == 0f || ExpeditionMenu.PointerOverInterface())

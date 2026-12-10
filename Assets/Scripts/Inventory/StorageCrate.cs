@@ -240,6 +240,8 @@ public class StorageCrate : MonoBehaviour, IDragTarget
         SetLidOpen(open);
     }
 
+    internal void CloseForOtherStorage() { if (isOpen) SetOpen(false); }
+
     // SS14 `EntityStorageVisuals`: the door layer shows `closed` while shut and `open` while open.
     void SetLidOpen(bool open)
     {
