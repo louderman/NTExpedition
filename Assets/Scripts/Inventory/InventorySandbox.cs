@@ -29,11 +29,23 @@ public class InventorySandbox : MonoBehaviour
     bool storageWindow;
     [System.NonSerialized] public bool bagWindow;
 
-    void Awake() { storageWindow = GetComponent<StorageCrate>() != null; }
+    void Awake() { storageWindow = GetComponent<StorageCrate>() != null || GetComponent<SupplyBin>() != null; }
     void OnEnable()
     {
         activePanels.Add(this);
-        if (storageWindow) openChest = this;
+        if (storageWindow)
+        {
+            var previous = openChest;
+            openChest = this;
+            if (previous != null && previous != this)
+            {
+                var crate = previous.GetComponent<StorageCrate>();
+                var bin = previous.GetComponent<SupplyBin>();
+                if (crate != null) crate.CloseForOtherStorage();
+                else if (bin != null) bin.CloseForOtherStorage();
+                else previous.enabled = false;
+            }
+        }
     }
     void OnDisable()
     {
