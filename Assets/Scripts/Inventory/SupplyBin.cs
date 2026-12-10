@@ -146,4 +146,13 @@ public sealed class SupplyBin : MonoBehaviour
         int waterNeeded = settings.RequiredSupplies(settings.requiredWater, RoomRunState.RoomsVisited);
         return food != null && water != null && food.Count >= foodNeeded && water.Count >= waterNeeded;
     }
+    public static void ClearAllContents()
+    {
+        foreach (var bin in Object.FindObjectsByType<SupplyBin>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (bin.inventory == null) continue;
+            foreach (var item in bin.inventory.Items())
+                if (item != null && bin.inventory.Remove(item)) Object.Destroy(item.gameObject);
+        }
+    }
 }

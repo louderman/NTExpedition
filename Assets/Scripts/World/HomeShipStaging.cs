@@ -774,7 +774,29 @@ public class HomeShipStaging : MonoBehaviour
     /// <summary>True when a world point lies on the docked shuttle's deck (its own cargo volume).</summary>
     public bool ContainsPoint(Vector3 world)
     {
-        return HasPersistentShip && cargoRect.Contains(shipRoot.InverseTransformPoint(world));
+        if (!HasPersistentShip) return false;
+        if (cargoRect.Contains(shipRoot.InverseTransformPoint(world))) return true;
+
+        // The safe deck rectangle is inset from the hull. A player pressed against a closed exterior airlock can
+        // therefore be just outside that rectangle even though the door collision still prevents leaving. Keep
+        // the timer paused in a small zone around active, solid ship airlocks; disabled/open doors do not grant
+        // this grace area, so stepping through still starts the away timer.
+        var doors = shipRoot.GetComponentsInChildren<ProximityAirlock>(false);
+        for (int i = 0; i < doors.Length; i++)
+        {
+            var door = doors[i];
+            if (door == null || !door.isActiveAndEnabled || !door.name.StartsWith("AirlockExternal")) continue;
+            var colliders = door.GetComponentsInChildren<Collider2D>(false);
+            for (int j = 0; j < colliders.Length; j++)
+            {
+                var collider = colliders[j];
+                if (collider == null || !collider.enabled || collider.isTrigger) continue;
+                Bounds safeThreshold = collider.bounds;
+                safeThreshold.Expand(new Vector3(0.8f, 0.8f, 0f));
+                if (safeThreshold.Contains(world)) return true;
+            }
+        }
+        return false;
     }
 
     public List<ProximityAirlock> StationDoors { get { return stationDoors; } }

@@ -163,7 +163,7 @@ public static class LootSpawner
                 continue;
             }
 
-            float spawnChance = point.SpawnChance;
+            float spawnChance = DemoOptions.HighLootSpawns ? 1f : point.SpawnChance;
             if (spawnChance <= 0f || (spawnChance < 1f && rng.NextDouble() >= spawnChance))
             {
                 lastReport.Add("point " + point.Label + " cell(" + cell.x + "," + cell.y + ") world" + Fmt(origin) +
@@ -186,9 +186,10 @@ public static class LootSpawner
             }
 
             float optionalChance = point.Pool.OptionalSpawnProbability;
-            int rolls = optionalChance >= 1f || (optionalChance > 0f && rng.NextDouble() < optionalChance)
+            int rolls = optionalChance >= 1f || DemoOptions.HighLootSpawns || (optionalChance > 0f && rng.NextDouble() < optionalChance)
                 ? Range(rng, point.MinRolls, point.MaxRolls)
                 : 0;
+            if (DemoOptions.HighLootSpawns) rolls = Mathf.Min(12, rolls * 2);
             for (int r = 0; r < rolls; r++)
             {
                 var entry = point.Pool.Roll(rng);
