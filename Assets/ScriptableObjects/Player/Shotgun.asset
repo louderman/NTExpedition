@@ -16,6 +16,6 @@ MonoBehaviour:
   fireCooldown: 0.6667
   projectileSpeed: 20
   knockback: 2
-  projectileSpread: 24
-  wieldedSpread: 2.5
-  projectileCount: 10
+  projectileSpread: 30
+  wieldedSpread: 12
+  projectileCount: 12

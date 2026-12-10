@@ -20,7 +20,7 @@ MonoBehaviour:
   chargedDamageMultiplier: 2
   chargeTime: 1
   twoHandedDamageMultiplier: 1.5
-  shoveRange: 0.75
+  shoveRange: 2
   shoveKnockback: 4.5
   shoveCooldown: 1.6
-  shoveStunDuration: 0
+  shoveStunDuration: 1.2
